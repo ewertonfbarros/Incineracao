@@ -102,6 +102,10 @@ tr.click{cursor:pointer}
 .stat b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
 .stat span{font-size:13px;color:var(--mut)}
 @media(min-width:620px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
+.hero .p{font-size:clamp(46px,14vw,64px);font-weight:800;line-height:1;color:var(--brand);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero .bar{grid-column:1/-1;height:14px;margin-top:8px}
+.hero b{font-size:17px}
 </style>
 <main id="main"><div class="empty">Carregando…</div></main>
 
@@ -448,9 +452,7 @@ const nomeArq = (L, ext) => (L.nome || 'lote').normalize('NFD').replace(/[̀-ͯ]
 function resumo(L) {
   const aut = Object.keys(L.aut).length, conf = Object.keys(L.conf).filter(k => L.aut[k]).length;
   const tl = transList(L), naoRel = new Set(L.div.filter(d => d.tipo === 'nao_relacionado').map(d => d.k));
-  const pre = L.log.filter(x => x.etapa === 'pre' && x.res === 'ok').map(x => x.h).sort((a, b) => a - b);
-  let soma = 0, n = 0; for (let i = 1; i < pre.length; i++) { const g = pre[i] - pre[i - 1]; if (g < 600000) { soma += g; n++; } }
-  return { aut, conf, pend: aut - conf, tl, nt: tl.length, saida: tl.filter(t => t.saida).length, chegada: tl.filter(t => t.chegada).length, naoRel: [...naoRel].filter(k => !L.aut[k]), media: n ? Math.round(soma / n / 1000) : null };
+  return { aut, conf, pend: aut - conf, tl, nt: tl.length, saida: tl.filter(t => t.saida).length, chegada: tl.filter(t => t.chegada).length, naoRel: [...naoRel].filter(k => !L.aut[k]) };
 }
 
 /* ---------- telas ---------- */
@@ -481,7 +483,7 @@ VIEWS.lotes = () => {
       return `<div class="card" style="${atual ? 'border:2px solid var(--brand)' : ''}">
         <div class="row" style="justify-content:space-between"><div><b style="font-size:18px">${esc(L.nome)}</b><div class="mut">Criado em ${fD(L.criado)}${L.finalizado ? ' · finalizado em ' + fD(L.finalizado) : ''}</div></div>
         ${L.finalizado ? '<span class="pill">Finalizado</span>' : atual ? '<span class="pill ok">Aberto neste aparelho</span>' : ''}</div>
-        <p style="margin:10px 0 6px">${r.aut} autorizados · ${r.conf} conferidos (${pct(r.conf, r.aut)}%) · ${r.nt} transportes</p>
+        <p style="margin:10px 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:30px;line-height:1;color:var(--brand)">${pct(r.conf, r.aut)}%</b><span>${r.conf} de ${r.aut} conferidos · ${r.nt} transportes</span></p>
         <div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
         <p class="mut" style="margin:8px 0">Dia D: saída ${r.saida}/${r.nt} · chegada ${r.chegada}/${r.nt}<br>Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>
         <div class="row">
@@ -514,9 +516,9 @@ VIEWS.pre = () => {
       <button data-act="modo" data-m="grandes" aria-pressed="${S.preModo === 'grandes'}">Lacres grandes</button>
     </div>
     ${S.preModo === 'pequenos' ? (T
-      ? `<div class="card alvo"><div><div class="mut">Adesivo</div><div class="big">${T.ctrl}</div></div><div style="flex:1"><div class="mut">Transporte atual</div><div class="num">${esc(T.num)}</div><div class="mut">${T.itens.length} lacre(s) dentro</div></div><button class="btn sm ghost" data-act="fecharT">Fechar e abrir outro</button></div>`
+      ? `<div class="card alvo"><div><div class="mut">Controle</div><div class="big">${T.ctrl}</div></div><div style="flex:1"><div class="mut">Transporte atual</div><div class="num">${esc(T.num)}</div><div class="mut">${T.itens.length} lacre(s) dentro</div></div><button class="btn sm ghost" data-act="fecharT">Fechar e abrir outro</button></div>`
       : `<div class="card alvo"><div style="flex:1"><b>Leia o lacre transporte</b><div class="mut">Ele não precisa estar na lista autorizada. Depois leia os lacres pequenos que vão dentro dele.</div></div></div>`)
-      : `<div class="card alvo"><div style="flex:1"><b>Cada leitura vira um transporte</b><div class="mut">O app mostra o número do adesivo a colar no lacre.</div></div></div>`}
+      : `<div class="card alvo"><div style="flex:1"><b>Cada leitura vira um transporte</b><div class="mut">O app mostra o número de controle a colar no lacre.</div></div></div>`}
     ${L.finalizado ? '' : scanBar(S.preModo === 'pequenos' && !T ? 'Lacre transporte' : 'Número do lacre')}
     <div id="flash" class="flash idle"><b>Pronto para leitura</b><span>Use a câmera, o leitor USB ou digite e aperte OK.</span></div>
     <div id="preInfo"></div>`;
@@ -526,9 +528,9 @@ VIEWS.pre = () => {
 function preInfo() {
   const L = lot(), r = resumo(L), el = $('#preInfo'); if (!el) return;
   const rec = L.log.filter(x => x.etapa === 'pre').slice(-8).reverse();
-  el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b>${r.conf} de ${r.aut} conferidos</b><span class="num">${pct(r.conf, r.aut)}%</span></div>
-    <div class="bar" style="margin:8px 0"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
-    <div class="mut">${r.pend} pendentes · ${r.naoRel.length} não relacionados · ${r.nt} transportes${r.media ? ' · média ' + r.media + ' s por lacre' : ''}</div></div>
+  el.innerHTML = `<div class="card hero"><div class="p">${pct(r.conf, r.aut)}%</div><div><b>${r.conf} de ${r.aut} lacres conferidos</b>
+    <div class="mut">${r.pend} pendentes · ${r.naoRel.length} não relacionados · ${r.nt} transportes</div></div>
+    <div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div></div>
     <div class="row" style="justify-content:space-between"><h3>Últimas leituras</h3>${S.undo.some(u => u.etapa === 'pre') && !L.finalizado ? '<button class="btn sm ghost" data-act="desfazer" data-e="pre">Desfazer última</button>' : ''}</div>
     ${rec.length ? `<ul class="list card">${rec.map(x => `<li><span><span class="num">${esc(x.num)}</span><br><span class="mut">${esc(x.msg)}</span></span><span class="pill ${x.res === 'ok' ? 'ok' : x.res === 'aviso' ? 'warn' : 'err'}">${fH(x.h)}</span></li>`).join('')}</ul>` : '<p class="mut">Nenhuma leitura ainda.</p>'}`;
 }
@@ -538,12 +540,12 @@ async function preLer(raw) {
   else addPequeno(L, raw, k);
   await save(L); preInfo();
 }
-function ondeEsta(L, k) { const c = L.conf[k]; if (!c) return null; const T = L.trans[c.t]; return T ? `adesivo ${T.ctrl} (transporte ${T.num})` : ''; }
+function ondeEsta(L, k) { const c = L.conf[k]; if (!c) return null; const T = L.trans[c.t]; return T ? `controle ${T.ctrl} (transporte ${T.num})` : ''; }
 async function abrirTransporte(L, raw, k, modoGrandes) {
   if (L.trans[k]) {
     const T = L.trans[k];
-    if (modoGrandes || T.grande) { flash('aviso', 'Repetido', `Já é o transporte do adesivo ${T.ctrl}.`); logar(L, 'pre', raw, 'aviso', 'Repetido (adesivo ' + T.ctrl + ')'); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
-    S.preAlvo = k; render(); flash('ok', 'Transporte retomado', `Adesivo ${T.ctrl} · ${T.itens.length} lacre(s) dentro`); return;
+    if (modoGrandes || T.grande) { flash('aviso', 'Repetido', `Já é o transporte do controle ${T.ctrl}.`); logar(L, 'pre', raw, 'aviso', 'Repetido (controle ' + T.ctrl + ')'); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
+    S.preAlvo = k; render(); flash('ok', 'Transporte retomado', `Controle ${T.ctrl} · ${T.itens.length} lacre(s) dentro`); return;
   }
   if (L.conf[k]) { flash('aviso', 'Repetido', 'Já está no ' + ondeEsta(L, k) + '.'); logar(L, 'pre', raw, 'aviso', 'Repetido · ' + ondeEsta(L, k)); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
   if (modoGrandes) {
@@ -553,8 +555,8 @@ async function abrirTransporte(L, raw, k, modoGrandes) {
     L.trans[k] = { num: raw, ctrl, grande: true, h: Date.now(), itens: [k], obs: '' };
     L.conf[k] = { t: k, h: Date.now() };
     S.undo.push({ etapa: 'pre', tipo: 'trans', k });
-    logar(L, 'pre', raw, 'ok', 'Lacre grande · adesivo ' + ctrl);
-    flash('ok', 'Adesivo ' + ctrl, `Lacre grande ${raw} registrado como transporte.`);
+    logar(L, 'pre', raw, 'ok', 'Lacre grande · controle ' + ctrl);
+    flash('ok', 'Controle ' + ctrl, `Lacre grande ${raw} registrado como transporte.`);
     return;
   }
   // Modo "pequenos": o lacre transporte nunca está na lista autorizada.
@@ -566,8 +568,8 @@ async function abrirTransporte(L, raw, k, modoGrandes) {
   const ctrl = L.prox++;
   L.trans[k] = { num: raw, ctrl, grande: false, h: Date.now(), itens: [], obs: '' };
   S.preAlvo = k; S.undo.push({ etapa: 'pre', tipo: 'trans', k });
-  logar(L, 'pre', raw, 'ok', 'Novo transporte · adesivo ' + ctrl);
-  render(); flash('ok', 'Adesivo ' + ctrl, `Transporte ${raw} aberto. Cole o adesivo ${ctrl} e leia os lacres pequenos.`);
+  logar(L, 'pre', raw, 'ok', 'Novo transporte · controle ' + ctrl);
+  render(); flash('ok', 'Controle ' + ctrl, `Transporte ${raw} aberto. Cole o controle nº ${ctrl} e leia os lacres pequenos.`);
 }
 function naoRel(L, raw, k) {
   flash('erro', 'Não relacionado', raw + ' não está na lista autorizada. Informe ao responsável da delegacia.');
@@ -576,14 +578,14 @@ function naoRel(L, raw, k) {
 function addPequeno(L, raw, k) {
   const T = L.trans[S.preAlvo];
   if (k === S.preAlvo) { flash('aviso', 'É o próprio transporte', 'Leia os lacres pequenos ou feche o transporte.'); return; }
-  if (L.trans[k]) { flash('aviso', 'É um transporte', `Esse lacre é o transporte do adesivo ${L.trans[k].ctrl}.`); logar(L, 'pre', raw, 'aviso', 'É transporte'); return; }
+  if (L.trans[k]) { flash('aviso', 'É um transporte', `Esse lacre é o transporte do controle ${L.trans[k].ctrl}.`); logar(L, 'pre', raw, 'aviso', 'É transporte'); return; }
   if (L.conf[k]) { flash('aviso', 'Repetido', 'Já está no ' + ondeEsta(L, k) + '.'); logar(L, 'pre', raw, 'aviso', 'Repetido · ' + ondeEsta(L, k)); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
   if (!L.aut[k]) { naoRel(L, raw, k); return; }
   L.conf[k] = { t: S.preAlvo, h: Date.now() }; T.itens.push(k);
   S.undo.push({ etapa: 'pre', tipo: 'conf', k });
-  logar(L, 'pre', raw, 'ok', 'OK · adesivo ' + T.ctrl);
+  logar(L, 'pre', raw, 'ok', 'OK · controle ' + T.ctrl);
   const c = $('.alvo .mut:last-child'); if (c) c.textContent = T.itens.length + ' lacre(s) dentro';
-  flash('ok', 'OK', `${raw} · ${T.itens.length}º lacre no adesivo ${T.ctrl}`);
+  flash('ok', 'OK', `${raw} · ${T.itens.length}º lacre no controle ${T.ctrl}`);
 }
 
 /* ----- Dia D ----- */
@@ -596,8 +598,8 @@ VIEWS.dia = () => {
       <button data-act="etapa" data-e="saida" aria-pressed="${e === 'saida'}">1ª · Saída (caminhão)</button>
       <button data-act="etapa" data-e="chegada" aria-pressed="${e === 'chegada'}">2ª · Chegada (forno)</button>
     </div>
-    ${L.finalizado ? '' : scanBar('Lacre transporte ou nº do adesivo')}
-    <div id="flash" class="flash idle"><b>${e === 'saida' ? 'Conferência de saída' : 'Conferência de chegada'}</b><span>Leia o lacre transporte ou digite o número do adesivo.</span></div>
+    ${L.finalizado ? '' : scanBar('Lacre transporte ou nº de controle')}
+    <div id="flash" class="flash idle"><b>${e === 'saida' ? 'Conferência de saída' : 'Conferência de chegada'}</b><span>Leia o lacre transporte ou digite o número de controle.</span></div>
     <div id="diaInfo"></div>`;
   if (!L.finalizado) bindScan(diaLer);
   diaInfo();
@@ -607,14 +609,13 @@ function diaInfo() {
   const r = resumo(L), e = S.etapa, feitos = e === 'saida' ? r.saida : r.chegada;
   const pend = r.tl.filter(t => !t[e]);
   const sumiu = e === 'chegada' ? r.tl.filter(t => t.saida && !t.chegada) : [];
-  el.innerHTML = `<div class="stats"><div class="stat"><b>${r.saida}/${r.nt}</b><span>Saída · ${pct(r.saida, r.nt)}%</span></div><div class="stat"><b>${r.chegada}/${r.nt}</b><span>Chegada · ${pct(r.chegada, r.nt)}%</span></div></div>
-    <div class="bar" style="margin-bottom:12px"><i style="width:${pct(feitos, r.nt)}%"></i></div>
+  el.innerHTML = `<div class="card hero"><div class="p">${pct(feitos, r.nt)}%</div><div><b>${feitos} de ${r.nt} transportes conferidos</b><div class="mut">${e === 'saida' ? 'Saída (caminhão)' : 'Chegada (forno)'} · ${e === 'saida' ? 'chegada: ' + r.chegada + '/' + r.nt : 'saída: ' + r.saida + '/' + r.nt}</div></div><div class="bar"><i style="width:${pct(feitos, r.nt)}%"></i></div></div>
     ${S.undo.some(u => u.etapa === e) && !L.finalizado ? '<button class="btn sm ghost" data-act="desfazer" data-e="' + e + '">Desfazer última leitura</button>' : ''}
     ${e === 'chegada' && r.saida ? `<h3>Saíram e ainda não chegaram (${sumiu.length})</h3>${sumiu.length ? listaT(sumiu) : '<p class="mut">Nenhum.</p>'}` : ''}
     <h3>Faltam conferir na ${e === 'saida' ? 'saída' : 'chegada'} (${pend.length})</h3>
     ${pend.length ? listaT(pend) : '<p class="mut">Todos conferidos.</p>'}`;
 }
-const listaT = arr => `<ul class="list card">${arr.map(t => `<li class="click" data-act="verT" data-k="${esc(t.k)}" style="cursor:pointer"><span><b>Adesivo ${t.ctrl}</b> · <span class="num">${esc(t.num)}</span>${t.obs ? `<br><span class="pill warn">${esc(t.obs)}</span>` : ''}</span><span class="mut">${t.itens.length} lacre(s)</span></li>`).join('')}</ul>`;
+const listaT = arr => `<ul class="list card">${arr.map(t => `<li class="click" data-act="verT" data-k="${esc(t.k)}" style="cursor:pointer"><span><b>Controle ${t.ctrl}</b> · <span class="num">${esc(t.num)}</span>${t.obs ? `<br><span class="pill warn">${esc(t.obs)}</span>` : ''}</span><span class="mut">${t.itens.length} lacre(s)</span></li>`).join('')}</ul>`;
 async function diaLer(raw) {
   const L = lot(); if (L.finalizado) return;
   const e = S.etapa, nome = e === 'saida' ? 'saída' : 'chegada';
@@ -625,14 +626,14 @@ async function diaLer(raw) {
     if (L.conf[k]) { flash('aviso', 'Lacre pequeno', 'Está dentro do ' + ondeEsta(L, k) + '. Leia o transporte.'); logar(L, e, raw, 'aviso', 'Lacre pequeno'); }
     else { flash('erro', 'Transporte não encontrado', raw + ' não é um transporte deste lote.'); logar(L, e, raw, 'erro', 'Não encontrado'); L.div.push({ h: Date.now(), etapa: e, num: raw, k, tipo: 'transporte_desconhecido' }); }
   } else if (T[e]) {
-    flash('aviso', 'Repetido · adesivo ' + T.ctrl, `Já conferido na ${nome} às ${fH(T[e])}.`); logar(L, e, raw, 'aviso', 'Repetido · adesivo ' + T.ctrl);
+    flash('aviso', 'Repetido · controle ' + T.ctrl, `Já conferido na ${nome} às ${fH(T[e])}.`); logar(L, e, raw, 'aviso', 'Repetido · controle ' + T.ctrl);
   } else {
     T[e] = Date.now(); S.undo.push({ etapa: e, tipo: 'dia', k });
     const det = `Lacre ${T.num} · ${T.itens.length} lacre(s) dentro`;
-    if (e === 'chegada' && !T.saida) { flash('aviso', 'Adesivo ' + T.ctrl + ' · sem saída', 'Chegou, mas não foi registrado na saída. ' + det); logar(L, e, T.num, 'aviso', 'Sem registro de saída · adesivo ' + T.ctrl); }
-    else if (!T.grande && !T.itens.length) { flash('aviso', 'Adesivo ' + T.ctrl + ' · vazio', 'Este transporte não tem nenhum lacre registrado na pré-conferência.'); logar(L, e, T.num, 'aviso', 'Transporte vazio · adesivo ' + T.ctrl); }
-    else if (T.obs) { flash('aviso', 'Adesivo ' + T.ctrl + ' · atenção', T.obs + ' · ' + det); logar(L, e, T.num, 'aviso', 'Com observação · adesivo ' + T.ctrl); }
-    else { flash('ok', 'Adesivo ' + T.ctrl, det); logar(L, e, T.num, 'ok', 'OK · adesivo ' + T.ctrl); }
+    if (e === 'chegada' && !T.saida) { flash('aviso', 'Controle ' + T.ctrl + ' · sem saída', 'Chegou, mas não foi registrado na saída. ' + det); logar(L, e, T.num, 'aviso', 'Sem registro de saída · controle ' + T.ctrl); }
+    else if (!T.grande && !T.itens.length) { flash('aviso', 'Controle ' + T.ctrl + ' · vazio', 'Este transporte não tem nenhum lacre registrado na pré-conferência.'); logar(L, e, T.num, 'aviso', 'Transporte vazio · controle ' + T.ctrl); }
+    else if (T.obs) { flash('aviso', 'Controle ' + T.ctrl + ' · atenção', T.obs + ' · ' + det); logar(L, e, T.num, 'aviso', 'Com observação · controle ' + T.ctrl); }
+    else { flash('ok', 'Controle ' + T.ctrl, det); logar(L, e, T.num, 'ok', 'OK · controle ' + T.ctrl); }
   }
   await save(L); diaInfo();
 }
@@ -644,19 +645,15 @@ VIEWS.painel = () => {
   const pend = Object.entries(L.aut).filter(([k]) => !L.conf[k]);
   const divs = L.div.filter(d => d.tipo !== 'repetido');
   $('#main').innerHTML = `<h2>${esc(L.nome)}</h2>${lembreteBackup(L)}
+    <div class="card hero"><div class="p">${pct(r.conf, r.aut)}%</div><div><b>${r.conf} de ${r.aut} lacres conferidos</b><div class="mut">Pré-conferência</div></div><div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div></div>
     <div class="stats">
-      <div class="stat"><b>${pct(r.conf, r.aut)}%</b><span>conferido na pré</span></div>
-      <div class="stat"><b>${r.conf}/${r.aut}</b><span>lacres conferidos</span></div>
       <div class="stat"><b>${r.pend}</b><span>autorizados não encontrados</span></div>
       <div class="stat"><b>${r.naoRel.length}</b><span>não relacionados</span></div>
       <div class="stat"><b>${r.nt}</b><span>transportes</span></div>
-      <div class="stat"><b>${r.media ? r.media + ' s' : '–'}</b><span>tempo médio por lacre</span></div>
-      <div class="stat"><b>${r.saida}/${r.nt}</b><span>Dia D · saída</span></div>
-      <div class="stat"><b>${r.chegada}/${r.nt}</b><span>Dia D · chegada</span></div>
+      <div class="stat"><b>${r.saida}/${r.nt} · ${r.chegada}/${r.nt}</b><span>Dia D · saída · chegada</span></div>
     </div>
-    <div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
     <h3>Transportes (${r.nt})</h3>
-    ${r.nt ? `<div class="card scroll"><table><thead><tr><th>Adesivo</th><th>Lacre</th><th class="r">Qtd</th><th>Saída</th><th>Chegada</th></tr></thead><tbody>
+    ${r.nt ? `<div class="card scroll"><table><thead><tr><th>Controle</th><th>Lacre</th><th class="r">Qtd</th><th>Saída</th><th>Chegada</th></tr></thead><tbody>
       ${r.tl.map(t => `<tr class="click" data-act="verT" data-k="${esc(t.k)}"><td><b>${t.ctrl}</b>${t.grande ? ' <span class="pill">grande</span>' : ''}${t.obs ? ' <span class="pill warn">obs.</span>' : ''}</td><td class="num">${esc(t.num)}</td><td class="r">${t.itens.length}</td><td>${t.saida ? '<span class="pill ok">' + fH(t.saida).slice(0, 5) + '</span>' : '–'}</td><td>${t.chegada ? '<span class="pill ok">' + fH(t.chegada).slice(0, 5) + '</span>' : '–'}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="mut">Nenhum transporte ainda.</p>'}
     <h3>Autorizados não encontrados (${pend.length})</h3>
@@ -669,8 +666,8 @@ VIEWS.painel = () => {
 /* ----- Buscar ----- */
 VIEWS.buscar = () => {
   const L = lot(); if (!L) return semLote();
-  $('#main').innerHTML = `<h2>Buscar lacre</h2><p class="mut">Descubra em qual transporte está um lacre, corrija ou desfaça uma conferência. Também aceita o nº do adesivo.</p>
-    ${scanBar('Número do lacre ou adesivo')}<div id="flash" hidden></div><div id="res"></div>`;
+  $('#main').innerHTML = `<h2>Buscar lacre</h2><p class="mut">Descubra em qual transporte está um lacre, corrija ou desfaça uma conferência. Também aceita o nº de controle.</p>
+    ${scanBar('Número do lacre ou de controle')}<div id="flash" hidden></div><div id="res"></div>`;
   bindScan(v => { S.busca = v; Cam.stop(); buscaRes(); });
   if (S.busca) buscaRes();
 };
@@ -681,14 +678,14 @@ function buscaRes() {
   const a = L.aut[k], c = L.conf[k], T = L.trans[k], divs = L.div.filter(d => d.k === k);
   let h = `<div class="card"><div class="mut">Lacre</div><div class="num" style="font-size:24px">${esc(a ? a.num : T ? T.num : raw)}</div>${a && a.info ? `<div class="mut">${esc(a.info)}</div>` : ''}<p>`;
   h += a ? '<span class="pill ok">Na lista autorizada</span> ' : '<span class="pill err">Fora da lista autorizada</span> ';
-  if (T) h += `<span class="pill">Transporte · adesivo ${T.ctrl}</span>`;
+  if (T) h += `<span class="pill">Transporte · controle ${T.ctrl}</span>`;
   else if (c) h += `<span class="pill ok">Conferido ${fDH(c.h)}</span>`;
   else if (a) h += '<span class="pill warn">Ainda não conferido</span>';
   h += '</p>';
   if (T) h += `<button class="btn" data-act="verT" data-k="${esc(k)}">Ver transporte</button>`;
   else if (c) {
     const P = L.trans[c.t];
-    h += `<p>Está no <b>adesivo ${P.ctrl}</b> (lacre transporte <span class="num">${esc(P.num)}</span>, ${P.itens.length} lacres).</p>`;
+    h += `<p>Está no <b>controle ${P.ctrl}</b> (lacre transporte <span class="num">${esc(P.num)}</span>, ${P.itens.length} lacres).</p>`;
     if (!L.finalizado) h += `<div class="row"><button class="btn" data-act="mover" data-k="${esc(k)}">Mover para outro transporte</button><button class="btn ghost" data-act="tirar" data-k="${esc(k)}">Desfazer conferência</button></div>`;
   } else if (a && !L.finalizado) h += `<button class="btn ghost sm" data-act="remAut" data-k="${esc(k)}">Remover da lista autorizada</button>`;
   if (divs.length) h += `<p class="mut">Divergências registradas: ${divs.map(d => (d.tipo === 'repetido' ? 'leitura repetida' : d.tipo === 'nao_relacionado' ? 'não relacionado' : 'transporte desconhecido') + ' em ' + fDH(d.h)).join('; ')}</p>`;
@@ -698,7 +695,7 @@ function buscaRes() {
 /* ----- detalhe do transporte ----- */
 function verT(k) {
   const L = lot(), T = L.trans[k]; if (!T) return;
-  sheet(`<h2>Adesivo ${T.ctrl}</h2>
+  sheet(`<h2>Controle ${T.ctrl}</h2>
     <p>Lacre transporte <span class="num">${esc(T.num)}</span> ${T.grande ? '<span class="pill">lacre grande</span>' : ''}<br>
     <span class="mut">Aberto em ${fDH(T.h)} · Saída: ${T.saida ? fDH(T.saida) : '–'} · Chegada: ${T.chegada ? fDH(T.chegada) : '–'}</span></p>
     <label class="f"><span>Observação / lista de erros (aparece com alerta no Dia D)</span><input type="text" id="tObs" value="${esc(T.obs || '')}" ${L.finalizado ? 'disabled' : ''}></label>
@@ -719,16 +716,16 @@ function linhas(L) {
   const nomes = { nao_relacionado: 'Não relacionado', repetido: 'Leitura repetida', transporte_desconhecido: 'Transporte desconhecido' };
   const div = L.div.map(d => [fDH(d.h), d.etapa === 'pre' ? 'Pré-conferência' : d.etapa === 'saida' ? 'Saída' : 'Chegada', d.num, nomes[d.tipo] || d.tipo]);
   const pend = Object.entries(L.aut).filter(([k]) => !L.conf[k]).map(([k, a]) => [a.num, a.info]);
-  const res = [['Lote', L.nome], ['Gerado em', fDH(Date.now())], ['Lacres autorizados', r.aut], ['Conferidos', r.conf], ['Percentual conferido', pct(r.conf, r.aut) + '%'], ['Autorizados não encontrados', r.pend], ['Não relacionados (fora da lista)', r.naoRel.length], ['Transportes', r.nt], ['Dia D · saída', r.saida + '/' + r.nt], ['Dia D · chegada', r.chegada + '/' + r.nt], ['Tempo médio por lacre', r.media ? r.media + ' s' : '–']];
+  const res = [['Lote', L.nome], ['Gerado em', fDH(Date.now())], ['Lacres autorizados', r.aut], ['Conferidos', r.conf], ['Percentual conferido', pct(r.conf, r.aut) + '%'], ['Autorizados não encontrados', r.pend], ['Não relacionados (fora da lista)', r.naoRel.length], ['Transportes', r.nt], ['Dia D · saída', r.saida + '/' + r.nt], ['Dia D · chegada', r.chegada + '/' + r.nt]];
   return { r, aut, tr, cont, div, pend, res };
 }
 async function exportarXlsx(L) {
   await lib('xlsx'); const d = linhas(L), wb = XLSX.utils.book_new();
   const add = (nome, cab, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cab ? [cab, ...rows] : rows), nome);
   add('Resumo', null, d.res);
-  add('Autorizados', ['Lacre', 'Informações', 'Situação', 'Adesivo', 'Lacre transporte', 'Conferido em'], d.aut);
-  add('Transportes', ['Adesivo', 'Lacre transporte', 'Tipo', 'Qtd lacres', 'Saída', 'Chegada', 'Observação'], d.tr);
-  add('Conteúdo dos transportes', ['Adesivo', 'Lacre transporte', 'Lacre'], d.cont);
+  add('Autorizados', ['Lacre', 'Informações', 'Situação', 'Controle', 'Lacre transporte', 'Conferido em'], d.aut);
+  add('Transportes', ['Controle', 'Lacre transporte', 'Tipo', 'Qtd lacres', 'Saída', 'Chegada', 'Observação'], d.tr);
+  add('Conteúdo dos transportes', ['Controle', 'Lacre transporte', 'Lacre'], d.cont);
   add('Pendentes', ['Lacre', 'Informações'], d.pend);
   add('Divergências', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div);
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -749,10 +746,10 @@ async function exportarPdf(L) {
     doc.autoTable({ startY: y + 6, head: head ? [head] : undefined, body: body.length ? body : [['Nenhum']], styles: { fontSize: 9 }, headStyles: { fillColor: verde }, margin: { left: 40, right: 40 } });
   };
   tab('Resumo', null, d.res);
-  tab('Transportes', ['Adesivo', 'Lacre transporte', 'Tipo', 'Qtd', 'Saída', 'Chegada', 'Obs.'], d.tr);
+  tab('Transportes', ['Controle', 'Lacre transporte', 'Tipo', 'Qtd', 'Saída', 'Chegada', 'Obs.'], d.tr);
   tab('Divergências (fora da lista / desconhecidos)', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div.filter(x => x[3] !== 'Leitura repetida'));
   tab('Autorizados não encontrados', ['Lacre', 'Informações'], d.pend);
-  tab('Dia D · transportes sem saída ou sem chegada', ['Adesivo', 'Lacre transporte', 'Saída', 'Chegada'], d.tr.filter(t => !t[4] || !t[5]).map(t => [t[0], t[1], t[4] || '–', t[5] || '–']));
+  tab('Dia D · transportes sem saída ou sem chegada', ['Controle', 'Lacre transporte', 'Saída', 'Chegada'], d.tr.filter(t => !t[4] || !t[5]).map(t => [t[0], t[1], t[4] || '–', t[5] || '–']));
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.text('Página ' + i + ' de ' + n, 515, 820); }
   await salvarArquivo(doc.output('blob'), nomeArq(L, 'pdf'));
@@ -766,7 +763,7 @@ const A = {
     const ult = [...S.lots].sort((a, b) => b.criado - a.criado)[0];
     const v = await ask({ title: 'Novo lote de incineração', fields: [
       { id: 'nome', label: 'Nome do lote', value: 'Incineração ' + fD(Date.now()) },
-      { id: 'ctrl', label: 'Primeiro número de adesivo (controle)', type: 'number', value: ult ? ult.prox : 1 }], ok: 'Criar' });
+      { id: 'ctrl', label: 'Primeiro número de controle', type: 'number', value: ult ? ult.prox : 1 }], ok: 'Criar' });
     if (!v || !v.nome.trim()) return;
     const L = { id: uid(), nome: v.nome.trim(), criado: Date.now(), finalizado: null, prox: Math.max(1, parseInt(v.ctrl) || 1), aut: {}, conf: {}, trans: {}, div: [], log: [], mudancas: 0, exportadoEm: null };
     S.lots.push(L); S.lotId = L.id; ls.set('lotId', L.id); S.preAlvo = null; S.undo = [];
@@ -816,13 +813,13 @@ const A = {
   usarT({ k }) { closeSheet(); S.preModo = 'pequenos'; S.preAlvo = k; S.view = 'pre'; render(); },
   async delT({ k }) {
     const L = lot(), T = L.trans[k];
-    if (!await ask({ title: 'Excluir transporte?', msg: `Adesivo ${T.ctrl} (${T.num}) será excluído${T.grande ? ' e o lacre grande volta a ficar pendente' : ''}.`, ok: 'Excluir', danger: true })) return verT(k);
+    if (!await ask({ title: 'Excluir transporte?', msg: `Controle ${T.ctrl} (${T.num}) será excluído${T.grande ? ' e o lacre grande volta a ficar pendente' : ''}.`, ok: 'Excluir', danger: true })) return verT(k);
     if (T.grande) delete L.conf[k]; delete L.trans[k]; if (S.preAlvo === k) S.preAlvo = null;
     await save(L); render(); toast('Transporte excluído');
   },
   async mover({ k }) {
     const L = lot(), c = L.conf[k]; if (!c) return;
-    const v = await ask({ title: 'Mover lacre', msg: `Para qual transporte vai o lacre ${L.aut[k] ? L.aut[k].num : k}?`, fields: [{ id: 'd', label: 'Lacre transporte ou nº do adesivo de destino' }], ok: 'Mover' });
+    const v = await ask({ title: 'Mover lacre', msg: `Para qual transporte vai o lacre ${L.aut[k] ? L.aut[k].num : k}?`, fields: [{ id: 'd', label: 'Lacre transporte ou nº de controle de destino' }], ok: 'Mover' });
     if (!v) return; let d = keyOf(v.d);
     if (!L.trans[d] && /^\d{1,6}$/.test(v.d.trim())) d = transPorCtrl(L, Number(v.d)) || d;
     const D = L.trans[d];
@@ -830,8 +827,8 @@ const A = {
     if (D.grande) return toast('Esse é um lacre grande; não recebe outros lacres.');
     if (d === c.t) return toast('O lacre já está nesse transporte.');
     L.trans[c.t].itens = L.trans[c.t].itens.filter(x => x !== k); D.itens.push(k); c.t = d;
-    logar(L, 'pre', L.aut[k] ? L.aut[k].num : k, 'aviso', 'Movido para adesivo ' + D.ctrl);
-    await save(L); closeSheet(); render(); toast('Lacre movido para o adesivo ' + D.ctrl);
+    logar(L, 'pre', L.aut[k] ? L.aut[k].num : k, 'aviso', 'Movido para controle ' + D.ctrl);
+    await save(L); closeSheet(); render(); toast('Lacre movido para o controle ' + D.ctrl);
   },
   async tirar({ k }) {
     const L = lot(), c = L.conf[k]; if (!c) return;
