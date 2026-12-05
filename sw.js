@@ -1,6 +1,6 @@
 // Guarda o app e as bibliotecas no aparelho para funcionar sem internet.
 // Nenhum dado de lacre passa por aqui: os dados ficam no IndexedDB do aparelho.
-const VERSAO = 'lacres-v3';
+const VERSAO = 'lacres-v4';
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
@@ -9,7 +9,7 @@ const LIBS = [
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'
 ];
-const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './brasao-politec.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c =>

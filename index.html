@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#123d2e">
+<meta name="theme-color" content="#193DB1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lacres">
@@ -13,29 +13,31 @@
 <title>Conferência de Lacres</title>
 <style>
 /* VOICE: ferramenta de campo, sóbria, legível de relance no depósito.
-   IDEA: o lacre de segurança — fundo papel, verde institucional, faixa âmbar.
+   IDEA: mesma identidade do app Laudos — azul POLITEC com o dourado do brasão.
    PICTURE: a faixa de resultado grande e colorida após cada leitura.
-   COLOUR/TYPE: verde #123d2e, papel #f4f1e8, âmbar; fonte do sistema (funciona offline).
+   COLOUR/TYPE: azul #3b6fd4, fundo #eef2fa, dourado #d4a72c; Segoe UI / fonte do sistema.
    LAYOUT: uma coluna, barra de leitura no topo, navegação inferior com alvos grandes. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0e1412);--card:light-dark(#fff,#17201c);--ink:light-dark(#16201c,#e8ece9);--mut:light-dark(#5d6964,#9aa7a1);--line:light-dark(#e2ddd0,#26322d);--brand:light-dark(#123d2e,#3d8f6c);--amb:#d9a21b;--ok:light-dark(#1d7f46,#2fa862);--warn:light-dark(#b07400,#e0a12a);--err:light-dark(#b8322a,#e0574d)}
+:root{color-scheme:light dark;--bg:light-dark(#eef2fa,#0f1420);--card:light-dark(#fff,#182033);--ink:light-dark(#1d2433,#e6e9f2);--mut:light-dark(#667085,#9aa3b8);--line:light-dark(#d9dee8,#2a3550);--brand:light-dark(#3b6fd4,#6b95f0);--azul:#3b6fd4;--ouro:#d4a72c;--amb:#d4a72c;--sh:0 1px 3px #0b1f6b1f,0 4px 14px #0b1f6b0f;--ok:light-dark(#1f8a4c,#2fa862);--warn:light-dark(#b54708,#e0a12a);--err:light-dark(#c0262d,#e0574d)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:clip}
 button,input,textarea,select{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;border-bottom:4px solid var(--amb)}
-header h1{font-size:17px;margin:0;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header small{display:block;font-weight:400;opacity:.8;font-size:13px}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,color-mix(in srgb,var(--azul) 78%,#000),var(--azul));color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;border-bottom:3px solid var(--ouro)}
+header img{height:38px;width:auto;flex:none;filter:drop-shadow(0 1px 1px #0005)}
+#somBtn{background:#ffffff1a;border:1px solid #ffffff45;color:#fff}
+header h1{font-size:17px;line-height:1.2;margin:0;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{display:block;font-weight:500;opacity:.85;font-size:12px}
 main{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom))}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;background:none;padding:8px 2px 10px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
+nav button{border:0;border-top:3px solid transparent;background:none;padding:6px 2px 10px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
 nav button svg{width:24px;height:24px}
-nav button[aria-current=true]{color:var(--brand);font-weight:700}
-h2{font-size:22px;line-height:1.15;margin:4px 0 12px}
-h3{font-size:16px;margin:22px 0 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+nav button[aria-current=true]{color:var(--brand);font-weight:700;border-top-color:var(--brand)}
+h2{font-size:22px;line-height:1.15;margin:4px 0 12px;color:var(--brand)}
+h3{font-size:16px;margin:22px 0 8px;color:var(--brand)}
+.card{background:var(--card);border:0;box-shadow:var(--sh);border-radius:12px;padding:14px;margin-bottom:12px}
 .mut{color:var(--mut);font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.btn{border:0;border-radius:10px;background:var(--brand);color:#fff;padding:0 16px;min-height:44px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn{border:0;border-radius:8px;background:var(--brand);color:#fff;padding:0 16px;min-height:44px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.danger{background:var(--err)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
@@ -51,7 +53,7 @@ label.f span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .pill.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
 .pill.err{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
 .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
-.bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:99px;transition:width .3s}
 .banner{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;background:color-mix(in srgb,var(--warn) 16%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -69,9 +71,9 @@ tr.click{cursor:pointer}
 </head>
 <body>
 <header>
-  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="5" width="22" height="18" rx="3" fill="#f4f1e8"/><path d="M7 9v8M9.5 9v8M11 9v8M14 9v8M16 9v8M19 9v8M21 9v8" stroke="#123d2e" stroke-width="1.4"/><rect x="7" y="19" width="14" height="1.6" fill="#d9a21b"/></svg>
+  <img src="brasao-politec.png" alt="">
   <h1 id="hTitle">Conferência de Lacres<small id="hLote">Nenhum lote aberto</small></h1>
-  <button class="btn sm ghost" id="somBtn" style="color:#fff;border-color:rgba(255,255,255,.4)" aria-label="Som">Som: ligado</button>
+  <button class="btn sm" id="somBtn" aria-label="Som">Som: ligado</button>
 </header>
 
 <style>
@@ -440,7 +442,7 @@ const VIEWS = {};
 function render() {
   if (S.view !== 'pre' && S.view !== 'dia' && S.view !== 'buscar') Cam.stop();
   const L = lot();
-  $('#hLote').textContent = L ? L.nome + (L.finalizado ? ' (finalizado)' : '') : 'Nenhum lote aberto';
+  $('#hLote').textContent = 'POLITEC · ' + (L ? L.nome + (L.finalizado ? ' (finalizado)' : '') : 'nenhum lote aberto');
   $('#somBtn').textContent = 'Som: ' + (S.som ? 'ligado' : 'desligado');
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.view === S.view));
   VIEWS[S.view]();
@@ -714,11 +716,13 @@ async function exportarXlsx(L) {
 async function exportarPdf(L) {
   await lib('jspdf'); await lib('autotable');
   const d = linhas(L), doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-  const verde = [18, 61, 46];
-  doc.setFontSize(16); doc.text('Conferência de lacres para incineração', 40, 50);
-  doc.setFontSize(11); doc.text(L.nome + '  ·  gerado em ' + fDH(Date.now()), 40, 68);
+  const verde = [25, 61, 177]; // azul institucional
+  try { const b = await (await fetch('brasao-politec.png')).blob(); const u = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); doc.addImage(u, 'PNG', 40, 26, 40, 50); } catch (e) {}
+  doc.setFontSize(16); doc.text('Conferência de lacres para incineração', 92, 46);
+  doc.setFontSize(11); doc.text('POLITEC  ·  ' + L.nome + '  ·  gerado em ' + fDH(Date.now()), 92, 64);
+  doc.setDrawColor(212, 167, 44); doc.setLineWidth(2); doc.line(40, 84, 555, 84);
   const tab = (titulo, head, body) => {
-    let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 80) + 26;
+    let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 90) + 26;
     if (y > 760) { doc.addPage(); y = 50; }
     doc.setFontSize(12); doc.text(titulo, 40, y);
     doc.autoTable({ startY: y + 6, head: head ? [head] : undefined, body: body.length ? body : [['Nenhum']], styles: { fontSize: 9 }, headStyles: { fillColor: verde }, margin: { left: 40, right: 40 } });
