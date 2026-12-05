@@ -1,0 +1,31 @@
+CONFERÊNCIA DE LACRES — como colocar no ar
+
+Esta pasta é o app completo. Os dados dos lacres NÃO ficam nestes arquivos:
+ficam somente no aparelho de quem usa.
+
+1) Publicar num endereço https gratuito (escolha um)
+
+   Netlify (mais rápido)
+   - Acesse app.netlify.com/drop e crie uma conta gratuita.
+   - Arraste esta pasta inteira para a página.
+   - Você recebe um endereço como https://nome-aleatorio.netlify.app
+
+   GitHub Pages
+   - Crie uma conta em github.com e um repositório novo.
+   - "Add file" > "Upload files" e envie todos os arquivos desta pasta.
+   - Settings > Pages > Branch "main" > Save.
+   - Endereço: https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/
+
+2) Instalar no aparelho (abra o endereço com internet na primeira vez)
+   - Android (Chrome): menu ⋮ > "Instalar app" ou "Adicionar à tela inicial".
+   - iPhone (Safari): botão Compartilhar > "Adicionar à Tela de Início".
+   - Computador (Chrome/Edge): ícone de instalar na barra de endereço.
+
+3) Atualizar o app
+   - Substitua os arquivos no Netlify/GitHub. Os aparelhos recebem a nova
+     versão ao abrir o app com internet. Os dados guardados não são afetados.
+
+Cuidados
+- Limpar os dados do navegador apaga os lotes. Gere o "Arquivo de
+  transferência" ao final de cada etapa: ele é a cópia de segurança.
+- No iPhone, use sempre o app instalado na Tela de Início (não a aba do Safari).

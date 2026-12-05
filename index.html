@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lacres">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Conferência de Lacres</title>
+<style>
+/* VOICE: ferramenta de campo, sóbria, legível de relance no depósito.
+   IDEA: o lacre de segurança — fundo papel, verde institucional, faixa âmbar.
+   PICTURE: a faixa de resultado grande e colorida após cada leitura.
+   COLOUR/TYPE: verde #123d2e, papel #f4f1e8, âmbar; fonte do sistema (funciona offline).
+   LAYOUT: uma coluna, barra de leitura no topo, navegação inferior com alvos grandes. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0e1412);--card:light-dark(#fff,#17201c);--ink:light-dark(#16201c,#e8ece9);--mut:light-dark(#5d6964,#9aa7a1);--line:light-dark(#e2ddd0,#26322d);--brand:light-dark(#123d2e,#3d8f6c);--amb:#d9a21b;--ok:light-dark(#1d7f46,#2fa862);--warn:light-dark(#b07400,#e0a12a);--err:light-dark(#b8322a,#e0574d)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;border-bottom:4px solid var(--amb)}
+header h1{font-size:17px;margin:0;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{display:block;font-weight:400;opacity:.8;font-size:13px}
+main{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom))}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;padding:8px 2px 10px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=true]{color:var(--brand);font-weight:700}
+h2{font-size:22px;line-height:1.15;margin:4px 0 12px}
+h3{font-size:16px;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:10px;background:var(--brand);color:#fff;padding:0 16px;min-height:44px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--err)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45}
+.btn svg{width:20px;height:20px}
+:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+input[type=text],input[type=number],input[type=password],textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
+label.f{display:block;margin:10px 0}
+label.f span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.empty{text-align:center;padding:32px 16px;color:var(--mut)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;background:var(--line);white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pill.err{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+.banner{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;background:color-mix(in srgb,var(--warn) 16%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.list li:last-child{border-bottom:0}
+.num{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.02em}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16201c;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="5" width="22" height="18" rx="3" fill="#f4f1e8"/><path d="M7 9v8M9.5 9v8M11 9v8M14 9v8M16 9v8M19 9v8M21 9v8" stroke="#123d2e" stroke-width="1.4"/><rect x="7" y="19" width="14" height="1.6" fill="#d9a21b"/></svg>
+  <h1 id="hTitle">Conferência de Lacres<small id="hLote">Nenhum lote aberto</small></h1>
+  <button class="btn sm ghost" id="somBtn" style="color:#fff;border-color:rgba(255,255,255,.4)" aria-label="Som">Som: ligado</button>
+</header>
+
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{border:0;border-radius:9px;min-height:44px;background:transparent;font-weight:600;cursor:pointer;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.scan{display:flex;gap:8px;margin-bottom:10px}
+.scan input{flex:1;font-size:20px!important;font-weight:600;letter-spacing:.04em;min-height:54px!important}
+.scan .btn{min-height:54px}
+.flash{border-radius:14px;padding:18px 16px;margin-bottom:14px;color:#fff;background:var(--mut);min-height:96px}
+.flash b{display:block;font-size:clamp(24px,7vw,34px);line-height:1.1}
+.flash span{display:block;margin-top:6px;font-size:16px;opacity:.95}
+.flash.idle{background:var(--card);color:var(--mut);border:2px dashed var(--line)}
+.flash.ok{background:var(--ok)}.flash.aviso{background:var(--warn)}.flash.erro{background:var(--err)}
+.flash.pop{animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.97);opacity:.6}to{transform:none;opacity:1}}
+.alvo{display:flex;align-items:center;gap:12px;border-left:6px solid var(--amb)}
+.alvo .big{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#camBox{position:relative;border-radius:14px;overflow:hidden;background:#000;margin-bottom:10px}
+#camBox video{width:100%;max-height:44vh;object-fit:cover;display:block}
+#camBox .mira{position:absolute;left:10%;right:10%;top:42%;height:16%;border:3px solid var(--amb);border-radius:8px;pointer-events:none}
+#camBox .btn{position:absolute;right:10px;bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mut)}
+@media(min-width:620px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<main id="main"><div class="empty">Carregando…</div></main>
+
+<style>
+#modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+#modal[hidden]{display:none}
+#modal .box{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:620px){#modal{align-items:center}#modal .box{border-radius:16px}}
+#modal h2{margin-top:0}
+#modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+</style>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<input type="file" id="fileLista" accept=".xlsx,.xls,.xlsm,.csv,.txt" hidden>
+<input type="file" id="fileTransf" accept=".lacres,.json,application/json" hidden>
+
+<nav id="nav">
+  <button data-view="lotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lotes</button>
+  <button data-view="pre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h3M17 5h3v2M20 17v2h-3M7 19H4v-2M7 9v6M10 9v6M13 9v6M16 9v6"/></svg>Pré-conf.</button>
+  <button data-view="dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Dia D</button>
+  <button data-view="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Painel</button>
+  <button data-view="buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Buscar</button>
+</nav>
+
+<script>
+{
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Chave de comparação: sem espaços/pontuação, maiúsculas, sem zeros à esquerda (7010593 = 07010593 = 007010593)
+const keyOf = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, '');
+const pad = n => String(n).padStart(2, '0');
+const fH = t => { if (!t) return ''; const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+const fD = t => { if (!t) return ''; const d = new Date(t); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
+const fDH = t => t ? fD(t) + ' ' + fH(t).slice(0, 5) : '';
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const ICAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+/* ---------- banco local (IndexedDB) ---------- */
+const DB = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('conferencia-lacres', 1); r.onupgradeneeded = () => r.result.createObjectStore('lotes', { keyPath: 'id' }); r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  tx(mode, fn) { return new Promise((res, rej) => { const t = this.db.transaction('lotes', mode); const s = t.objectStore('lotes'); const q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); },
+  all() { return this.tx('readonly', s => s.getAll()); },
+  put(o) { return this.tx('readwrite', s => s.put(o)); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); }
+};
+
+/* ---------- estado ---------- */
+const S = { lots: [], lotId: ls.get('lotId'), view: 'lotes', preModo: ls.get('preModo') || 'pequenos', preAlvo: null, etapa: 'saida', undo: [], som: ls.get('som') !== '0', busca: null };
+const lot = () => S.lots.find(l => l.id === S.lotId) || null;
+const transList = L => Object.entries(L.trans).map(([k, t]) => ({ k, ...t })).sort((a, b) => a.ctrl - b.ctrl);
+const transPorCtrl = (L, n) => Object.keys(L.trans).find(k => L.trans[k].ctrl === n);
+
+async function save(L, contar = true) {
+  L.atualizado = Date.now();
+  if (contar) L.mudancas = (L.mudancas || 0) + 1;
+  try { await DB.put(L); } catch (e) { toast('Erro ao salvar no aparelho: ' + e.message); }
+}
+function logar(L, etapa, num, res, msg) {
+  L.log.push({ h: Date.now(), etapa, num, res, msg });
+  if (L.log.length > 3000) L.log.splice(0, L.log.length - 3000);
+}
+
+/* ---------- som ---------- */
+let AC;
+function tone(seq) {
+  if (!S.som) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    let t = AC.currentTime + .01;
+    for (const [f, d] of seq) {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+      o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); t += d + .06;
+    }
+  } catch (e) {}
+}
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const BEEP = {
+  ok() { tone([[1175, .11]]); vib(40); },               // um bipe curto e agudo
+  aviso() { tone([[700, .12], [700, .12]]); vib([90, 60, 90]); }, // dois bipes médios
+  erro() { tone([[190, .5]]); vib(450); }               // um bipe longo e grave
+};
+
+/* ---------- interface: toast, modal, flash ---------- */
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+
+function ask({ title, msg = '', html = '', fields = [], ok = 'OK', cancel = 'Cancelar', danger = false }) {
+  return new Promise(resolve => {
+    const m = $('#modal'), box = m.querySelector('.box');
+    box.innerHTML = `<h2>${esc(title)}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}${html}
+      <form id="askF">${fields.map(f => f.type === 'textarea'
+        ? `<label class="f"><span>${esc(f.label)}</span><textarea id="ask_${f.id}" rows="8" placeholder="${esc(f.ph || '')}">${esc(f.value || '')}</textarea></label>`
+        : `<label class="f"><span>${esc(f.label)}</span><input id="ask_${f.id}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" placeholder="${esc(f.ph || '')}" autocomplete="off"></label>`).join('')}
+      <div class="acts">${cancel ? `<button type="button" class="btn ghost" id="askC">${esc(cancel)}</button>` : ''}<button class="btn ${danger ? 'danger' : ''}" id="askO">${esc(ok)}</button></div></form>`;
+    m.hidden = false;
+    const close = v => { m.hidden = true; box.innerHTML = ''; resolve(v); };
+    box.querySelector('#askF').onsubmit = e => { e.preventDefault(); const o = {}; fields.forEach(f => o[f.id] = box.querySelector('#ask_' + f.id).value); close(fields.length ? o : true); };
+    const c = box.querySelector('#askC'); if (c) c.onclick = () => close(null);
+    m.onclick = e => { if (e.target === m) close(null); };
+    const first = box.querySelector('input,textarea'); if (first) setTimeout(() => first.focus(), 50);
+  });
+}
+function sheet(html) { const m = $('#modal'), box = m.querySelector('.box'); box.innerHTML = html; m.hidden = false; m.onclick = e => { if (e.target === m) closeSheet(); }; }
+function closeSheet() { const m = $('#modal'); m.hidden = true; m.querySelector('.box').innerHTML = ''; }
+
+function flash(kind, title, detail = '') {
+  const f = $('#flash'); if (!f) return;
+  f.className = 'flash ' + kind; void f.offsetWidth; f.classList.add('pop');
+  f.innerHTML = `<b>${esc(title)}</b>${detail ? `<span>${esc(detail)}</span>` : ''}`;
+  BEEP[kind] && BEEP[kind]();
+}
+
+/* ---------- bibliotecas sob demanda ---------- */
+const LIB = {
+  zxing: 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+  xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+  jspdf: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
+  autotable: 'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'
+};
+const loaded = {};
+function lib(name) {
+  return loaded[name] || (loaded[name] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = LIB[name]; s.onload = res;
+    s.onerror = () => { delete loaded[name]; rej(new Error('Não foi possível carregar um componente. Abra o app uma vez com internet.')); };
+    document.head.appendChild(s);
+  }));
+}
+
+/* ---------- câmera (leitor de código de barras) ---------- */
+const Cam = {
+  on: false, stream: null, timer: 0, reader: null, last: '', lastT: 0, cb: null,
+  async start(cb) {
+    this.cb = cb; const box = $('#camBox'); if (!box) return;
+    box.hidden = false; const video = box.querySelector('video'); this.on = true;
+    try {
+      let fmts = [];
+      if ('BarcodeDetector' in window) { try { fmts = await BarcodeDetector.getSupportedFormats(); } catch (e) {} }
+      const want = ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code', 'data_matrix'].filter(f => fmts.includes(f));
+      if (want.length) {
+        this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+        video.srcObject = this.stream; await video.play();
+        const det = new BarcodeDetector({ formats: want });
+        const loop = async () => {
+          if (!this.on) return;
+          try { const r = await det.detect(video); if (r[0]) this.hit(r[0].rawValue); } catch (e) {}
+          this.timer = setTimeout(loop, 120);
+        };
+        loop();
+      } else {
+        await lib('zxing');
+        this.reader = new ZXing.BrowserMultiFormatReader();
+        await this.reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, video, r => { if (r) this.hit(r.getText()); });
+      }
+    } catch (e) {
+      this.stop();
+      flash('erro', 'Câmera indisponível', e && e.name === 'NotAllowedError' ? 'Permita o uso da câmera nas configurações do navegador.' : (e.message || 'Use o leitor ou digite o número.'));
+    }
+  },
+  hit(code) {
+    code = String(code).trim(); const now = Date.now();
+    if (code === this.last && now - this.lastT < 2500) return; // evita ler o mesmo lacre duas vezes seguidas
+    this.last = code; this.lastT = now; this.cb && this.cb(code);
+  },
+  stop() {
+    this.on = false; clearTimeout(this.timer);
+    try { this.reader && this.reader.reset(); } catch (e) {} this.reader = null;
+    if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+    const box = $('#camBox'); if (box) { box.hidden = true; const v = box.querySelector('video'); if (v) v.srcObject = null; }
+  }
+};
+
+function scanBar(ph) {
+  return `<form class="scan" id="scanF"><input type="text" id="scan" placeholder="${esc(ph)}" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="Número do lacre">
+    <button class="btn" type="submit">OK</button><button class="btn ghost" type="button" id="camB" aria-label="Ler com a câmera">${ICAM}</button></form>
+    <div id="camBox" hidden><video playsinline muted></video><div class="mira"></div><button class="btn sm" type="button" id="camOff">Fechar câmera</button></div>`;
+}
+function bindScan(handler) {
+  const f = $('#scanF'), i = $('#scan');
+  f.onsubmit = e => { e.preventDefault(); const v = i.value.trim(); i.value = ''; if (v) handler(v); i.focus(); };
+  $('#camB').onclick = () => { tone([[1, .01]]); Cam.on ? Cam.stop() : Cam.start(handler); };
+  $('#camOff').onclick = () => Cam.stop();
+  if (matchMedia('(pointer:fine)').matches) i.focus(); // no computador o leitor USB "digita" aqui
+}
+
+/* ---------- importação da lista autorizada ---------- */
+// Um lacre é um "pedaço" de 6 a 9 dígitos (opcionalmente com até 3 letras antes ou 1 depois).
+// Números de processo (com - e .) e IP (com /) não são confundidos com lacres.
+function parseLista(text) {
+  const out = [], vistos = new Set(); let dup = 0;
+  for (const linha of String(text).split(/\r?\n/)) {
+    const toks = linha.split(/[\s;,|\t]+/).filter(Boolean);
+    const lac = toks.filter(t => /^[A-Za-z]{0,3}\d{6,9}[A-Za-z]?$/.test(t));
+    if (!lac.length) continue;
+    const info = toks.filter(t => !lac.includes(t)).join(' ').trim().slice(0, 200);
+    for (const n of lac) { const k = keyOf(n); if (vistos.has(k)) { dup++; continue; } vistos.add(k); out.push({ num: n, k, info }); }
+  }
+  return { itens: out, dup };
+}
+async function arquivoParaTexto(file) {
+  if (/\.txt$/i.test(file.name)) return await file.text();
+  await lib('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  return wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).map(r => r.join('\t')).join('\n')).join('\n');
+}
+async function importarTexto(L, text, origem) {
+  const { itens, dup } = parseLista(text);
+  if (!itens.length) { await ask({ title: 'Nenhum lacre encontrado', msg: 'Não encontrei números de lacre nesse conteúdo. Confira se a lista tem os números (6 a 9 dígitos) ou adicione manualmente.', cancel: '' }); return; }
+  const novos = itens.filter(i => !L.aut[i.k]);
+  const amostra = itens.slice(0, 8).map(i => `<li><span class="num">${esc(i.num)}</span><span class="mut">${esc(i.info)}</span></li>`).join('');
+  const okv = await ask({
+    title: 'Confirmar importação',
+    html: `<p><b>${itens.length}</b> lacres encontrados em ${esc(origem)}.<br><b>${novos.length}</b> novos · ${itens.length - novos.length} já estavam no lote${dup ? ` · ${dup} repetidos na própria lista (ignorados)` : ''}.</p><p class="mut">Primeiros itens:</p><ul class="list">${amostra}</ul>`,
+    ok: `Adicionar ${novos.length}`
+  });
+  if (!okv) return;
+  novos.forEach(i => L.aut[i.k] = { num: i.num, info: i.info });
+  await save(L); toast(novos.length + ' lacres adicionados à lista autorizada'); render();
+}
+
+/* ---------- criptografia do arquivo de transferência ---------- */
+const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function chave(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function cifrar(obj, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chave(pw, salt), new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({ app: 'conferencia-lacres', v: 1, salt: b64e(salt), iv: b64e(iv), dados: b64e(new Uint8Array(ct)) });
+}
+async function decifrar(txt, pw) {
+  const o = JSON.parse(txt); if (o.app !== 'conferencia-lacres') throw new Error('Arquivo não é deste app.');
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(o.iv) }, await chave(pw, b64d(o.salt)), b64d(o.dados));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+/* ---------- salvar arquivo (download ou compartilhar) ---------- */
+async function salvarArquivo(blob, nome) {
+  const file = new File([blob], nome, { type: blob.type });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: nome }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const nomeArq = (L, ext) => (L.nome || 'lote').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.' + ext;
+
+/* ---------- números do lote ---------- */
+function resumo(L) {
+  const aut = Object.keys(L.aut).length, conf = Object.keys(L.conf).filter(k => L.aut[k]).length;
+  const tl = transList(L), naoRel = new Set(L.div.filter(d => d.tipo === 'nao_relacionado').map(d => d.k));
+  const pre = L.log.filter(x => x.etapa === 'pre' && x.res === 'ok').map(x => x.h).sort((a, b) => a - b);
+  let soma = 0, n = 0; for (let i = 1; i < pre.length; i++) { const g = pre[i] - pre[i - 1]; if (g < 600000) { soma += g; n++; } }
+  return { aut, conf, pend: aut - conf, tl, nt: tl.length, saida: tl.filter(t => t.saida).length, chegada: tl.filter(t => t.chegada).length, naoRel: [...naoRel].filter(k => !L.aut[k]), media: n ? Math.round(soma / n / 1000) : null };
+}
+
+/* ---------- telas ---------- */
+const VIEWS = {};
+function render() {
+  if (S.view !== 'pre' && S.view !== 'dia' && S.view !== 'buscar') Cam.stop();
+  const L = lot();
+  $('#hLote').textContent = L ? L.nome + (L.finalizado ? ' (finalizado)' : '') : 'Nenhum lote aberto';
+  $('#somBtn').textContent = 'Som: ' + (S.som ? 'ligado' : 'desligado');
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.view === S.view));
+  VIEWS[S.view]();
+}
+function semLote() {
+  $('#main').innerHTML = `<div class="empty"><h2>Nenhum lote aberto</h2><p>Crie ou abra um lote de incineração na aba Lotes.</p><button class="btn" data-act="irLotes">Ir para Lotes</button></div>`;
+}
+function lembreteBackup(L) {
+  if (!L || (L.mudancas || 0) < 40) return '';
+  return `<div class="banner"><b>Faça uma cópia de segurança.</b> ${L.mudancas} alterações desde o último arquivo de transferência${L.exportadoEm ? ' (' + fDH(L.exportadoEm) + ')' : ''}. <button class="btn sm" data-act="transf" data-id="${L.id}">Gerar arquivo</button></div>`;
+}
+
+/* ----- Lotes ----- */
+VIEWS.lotes = () => {
+  const lots = [...S.lots].sort((a, b) => b.criado - a.criado);
+  $('#main').innerHTML = `<h2>Lotes de incineração</h2>
+    <div class="row" style="margin-bottom:14px"><button class="btn" data-act="novoLote">Novo lote</button><button class="btn ghost" data-act="abrirTransf">Importar arquivo de transferência</button></div>
+    ${lots.length ? lots.map(L => {
+      const r = resumo(L), atual = L.id === S.lotId;
+      return `<div class="card" style="${atual ? 'border:2px solid var(--brand)' : ''}">
+        <div class="row" style="justify-content:space-between"><div><b style="font-size:18px">${esc(L.nome)}</b><div class="mut">Criado em ${fD(L.criado)}${L.finalizado ? ' · finalizado em ' + fD(L.finalizado) : ''}</div></div>
+        ${L.finalizado ? '<span class="pill">Finalizado</span>' : atual ? '<span class="pill ok">Aberto neste aparelho</span>' : ''}</div>
+        <p style="margin:10px 0 6px">${r.aut} autorizados · ${r.conf} conferidos (${pct(r.conf, r.aut)}%) · ${r.nt} transportes</p>
+        <div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
+        <p class="mut" style="margin:8px 0">Dia D: saída ${r.saida}/${r.nt} · chegada ${r.chegada}/${r.nt}<br>Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>
+        <div class="row">
+          ${atual ? '' : `<button class="btn sm" data-act="selLote" data-id="${L.id}">Abrir</button>`}
+          ${L.finalizado ? '' : `<button class="btn sm ghost" data-act="impArq" data-id="${L.id}">Importar lista (Excel/CSV)</button><button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar lista (Word/PDF)</button><button class="btn sm ghost" data-act="addMan" data-id="${L.id}">Adicionar lacre</button>`}
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm ghost" data-act="xlsx" data-id="${L.id}">Exportar Excel</button>
+          <button class="btn sm ghost" data-act="pdf" data-id="${L.id}">Exportar PDF</button>
+          <button class="btn sm ghost" data-act="transf" data-id="${L.id}">Arquivo de transferência</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          ${L.finalizado ? `<button class="btn sm ghost" data-act="reabrir" data-id="${L.id}">Reabrir</button>` : `<button class="btn sm ghost" data-act="finalizar" data-id="${L.id}">Finalizar lote</button>`}
+          <button class="btn sm ghost" style="color:var(--err)" data-act="delLote" data-id="${L.id}">Excluir</button>
+        </div></div>`;
+    }).join('') : `<div class="empty card"><p>Nenhum lote ainda.</p><p>Crie um lote para a próxima incineração e importe a lista de lacres autorizados.</p></div>`}
+    <p class="mut">Os dados ficam guardados somente neste aparelho. Para continuar em outro aparelho, gere o arquivo de transferência (protegido por senha) e importe-o lá. O lote finalizado anterior é apagado quando o próximo for finalizado.</p>`;
+};
+
+/* ----- Pré-conferência ----- */
+VIEWS.pre = () => {
+  const L = lot(); if (!L) return semLote();
+  if (S.preAlvo && !L.trans[S.preAlvo]) S.preAlvo = null;
+  const nAut = Object.keys(L.aut).length, T = S.preAlvo && L.trans[S.preAlvo];
+  $('#main').innerHTML = `${lembreteBackup(L)}
+    ${L.finalizado ? '<div class="banner">Lote finalizado: somente consulta. Reabra na aba Lotes para alterar.</div>' : ''}
+    ${!nAut ? `<div class="banner">A lista de lacres autorizados está vazia. <button class="btn sm" data-act="impArq" data-id="${L.id}">Importar lista</button> <button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar lista</button></div>` : ''}
+    <div class="seg" role="group" aria-label="Modo">
+      <button data-act="modo" data-m="pequenos" aria-pressed="${S.preModo === 'pequenos'}">Pequenos no transporte</button>
+      <button data-act="modo" data-m="grandes" aria-pressed="${S.preModo === 'grandes'}">Lacres grandes</button>
+    </div>
+    ${S.preModo === 'pequenos' ? (T
+      ? `<div class="card alvo"><div><div class="mut">Adesivo</div><div class="big">${T.ctrl}</div></div><div style="flex:1"><div class="mut">Transporte atual</div><div class="num">${esc(T.num)}</div><div class="mut">${T.itens.length} lacre(s) dentro</div></div><button class="btn sm ghost" data-act="fecharT">Fechar</button></div>`
+      : `<div class="card alvo"><div style="flex:1"><b>Leia primeiro o lacre transporte</b><div class="mut">Depois leia os lacres pequenos que vão dentro dele.</div></div></div>`)
+      : `<div class="card alvo"><div style="flex:1"><b>Cada leitura vira um transporte</b><div class="mut">O app mostra o número do adesivo a colar no lacre.</div></div></div>`}
+    ${L.finalizado ? '' : scanBar(S.preModo === 'pequenos' && !T ? 'Lacre transporte' : 'Número do lacre')}
+    <div id="flash" class="flash idle"><b>Pronto para leitura</b><span>Use a câmera, o leitor USB ou digite e aperte OK.</span></div>
+    <div id="preInfo"></div>`;
+  if (!L.finalizado) bindScan(preLer);
+  preInfo();
+};
+function preInfo() {
+  const L = lot(), r = resumo(L), el = $('#preInfo'); if (!el) return;
+  const rec = L.log.filter(x => x.etapa === 'pre').slice(-8).reverse();
+  el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b>${r.conf} de ${r.aut} conferidos</b><span class="num">${pct(r.conf, r.aut)}%</span></div>
+    <div class="bar" style="margin:8px 0"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
+    <div class="mut">${r.pend} pendentes · ${r.naoRel.length} não relacionados · ${r.nt} transportes${r.media ? ' · média ' + r.media + ' s por lacre' : ''}</div></div>
+    <div class="row" style="justify-content:space-between"><h3>Últimas leituras</h3>${S.undo.some(u => u.etapa === 'pre') && !L.finalizado ? '<button class="btn sm ghost" data-act="desfazer" data-e="pre">Desfazer última</button>' : ''}</div>
+    ${rec.length ? `<ul class="list card">${rec.map(x => `<li><span><span class="num">${esc(x.num)}</span><br><span class="mut">${esc(x.msg)}</span></span><span class="pill ${x.res === 'ok' ? 'ok' : x.res === 'aviso' ? 'warn' : 'err'}">${fH(x.h)}</span></li>`).join('')}</ul>` : '<p class="mut">Nenhuma leitura ainda.</p>'}`;
+}
+async function preLer(raw) {
+  const L = lot(), k = keyOf(raw); if (!k || L.finalizado) return;
+  if (S.preModo === 'grandes' || !S.preAlvo) await abrirTransporte(L, raw, k, S.preModo === 'grandes');
+  else addPequeno(L, raw, k);
+  await save(L); preInfo();
+}
+function ondeEsta(L, k) { const c = L.conf[k]; if (!c) return null; const T = L.trans[c.t]; return T ? `adesivo ${T.ctrl} (transporte ${T.num})` : ''; }
+async function abrirTransporte(L, raw, k, modoGrandes) {
+  if (L.trans[k]) {
+    const T = L.trans[k];
+    if (modoGrandes || T.grande) { flash('aviso', 'Repetido', `Já é o transporte do adesivo ${T.ctrl}.`); logar(L, 'pre', raw, 'aviso', 'Repetido (adesivo ' + T.ctrl + ')'); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
+    S.preAlvo = k; render(); flash('ok', 'Transporte retomado', `Adesivo ${T.ctrl} · ${T.itens.length} lacre(s) dentro`); return;
+  }
+  if (L.conf[k]) { flash('aviso', 'Repetido', 'Já está no ' + ondeEsta(L, k) + '.'); logar(L, 'pre', raw, 'aviso', 'Repetido · ' + ondeEsta(L, k)); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
+  if (L.aut[k]) { // lacre grande autorizado: vira transporte com o próprio número
+    const ctrl = L.prox++;
+    L.trans[k] = { num: raw, ctrl, grande: true, h: Date.now(), itens: [k], obs: '' };
+    L.conf[k] = { t: k, h: Date.now() };
+    S.undo.push({ etapa: 'pre', tipo: 'trans', k });
+    logar(L, 'pre', raw, 'ok', 'Lacre grande · adesivo ' + ctrl);
+    flash('ok', 'Adesivo ' + ctrl, `Lacre grande ${raw} registrado como transporte.` + (modoGrandes ? '' : ' Para os pequenos, leia um lacre transporte.'));
+    return;
+  }
+  if (modoGrandes) { naoRel(L, raw, k); return; }
+  BEEP.aviso();
+  const okv = await ask({ title: 'Abrir lacre transporte?', msg: `O lacre ${raw} não está na lista autorizada. Usar como lacre transporte (envelope que vai receber os lacres pequenos)?`, ok: 'Usar como transporte' });
+  if (!okv) { flash('erro', 'Não relacionado', raw + ' não está na lista autorizada.'); logar(L, 'pre', raw, 'erro', 'Não relacionado'); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'nao_relacionado' }); return; }
+  const ctrl = L.prox++;
+  L.trans[k] = { num: raw, ctrl, grande: false, h: Date.now(), itens: [], obs: '' };
+  S.preAlvo = k; S.undo.push({ etapa: 'pre', tipo: 'trans', k });
+  logar(L, 'pre', raw, 'ok', 'Novo transporte · adesivo ' + ctrl);
+  render(); flash('ok', 'Adesivo ' + ctrl, 'Transporte aberto. Agora leia os lacres pequenos.');
+}
+function naoRel(L, raw, k) {
+  flash('erro', 'Não relacionado', raw + ' não está na lista autorizada. Informe ao responsável da delegacia.');
+  logar(L, 'pre', raw, 'erro', 'Não relacionado'); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'nao_relacionado' });
+}
+function addPequeno(L, raw, k) {
+  const T = L.trans[S.preAlvo];
+  if (k === S.preAlvo) { flash('aviso', 'É o próprio transporte', 'Leia os lacres pequenos ou feche o transporte.'); return; }
+  if (L.trans[k]) { flash('aviso', 'É um transporte', `Esse lacre é o transporte do adesivo ${L.trans[k].ctrl}.`); logar(L, 'pre', raw, 'aviso', 'É transporte'); return; }
+  if (L.conf[k]) { flash('aviso', 'Repetido', 'Já está no ' + ondeEsta(L, k) + '.'); logar(L, 'pre', raw, 'aviso', 'Repetido · ' + ondeEsta(L, k)); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
+  if (!L.aut[k]) { naoRel(L, raw, k); return; }
+  L.conf[k] = { t: S.preAlvo, h: Date.now() }; T.itens.push(k);
+  S.undo.push({ etapa: 'pre', tipo: 'conf', k });
+  logar(L, 'pre', raw, 'ok', 'OK · adesivo ' + T.ctrl);
+  const c = $('.alvo .mut:last-child'); if (c) c.textContent = T.itens.length + ' lacre(s) dentro';
+  flash('ok', 'OK', `${raw} · ${T.itens.length}º lacre no adesivo ${T.ctrl}`);
+}
+
+/* ----- Dia D ----- */
+VIEWS.dia = () => {
+  const L = lot(); if (!L) return semLote();
+  const e = S.etapa;
+  $('#main').innerHTML = `${lembreteBackup(L)}
+    ${L.finalizado ? '<div class="banner">Lote finalizado: somente consulta.</div>' : ''}
+    <div class="seg" role="group" aria-label="Etapa">
+      <button data-act="etapa" data-e="saida" aria-pressed="${e === 'saida'}">1ª · Saída (caminhão)</button>
+      <button data-act="etapa" data-e="chegada" aria-pressed="${e === 'chegada'}">2ª · Chegada (forno)</button>
+    </div>
+    ${L.finalizado ? '' : scanBar('Lacre transporte ou nº do adesivo')}
+    <div id="flash" class="flash idle"><b>${e === 'saida' ? 'Conferência de saída' : 'Conferência de chegada'}</b><span>Leia o lacre transporte ou digite o número do adesivo.</span></div>
+    <div id="diaInfo"></div>`;
+  if (!L.finalizado) bindScan(diaLer);
+  diaInfo();
+};
+function diaInfo() {
+  const L = lot(), el = $('#diaInfo'); if (!el) return;
+  const r = resumo(L), e = S.etapa, feitos = e === 'saida' ? r.saida : r.chegada;
+  const pend = r.tl.filter(t => !t[e]);
+  const sumiu = e === 'chegada' ? r.tl.filter(t => t.saida && !t.chegada) : [];
+  el.innerHTML = `<div class="stats"><div class="stat"><b>${r.saida}/${r.nt}</b><span>Saída · ${pct(r.saida, r.nt)}%</span></div><div class="stat"><b>${r.chegada}/${r.nt}</b><span>Chegada · ${pct(r.chegada, r.nt)}%</span></div></div>
+    <div class="bar" style="margin-bottom:12px"><i style="width:${pct(feitos, r.nt)}%"></i></div>
+    ${S.undo.some(u => u.etapa === e) && !L.finalizado ? '<button class="btn sm ghost" data-act="desfazer" data-e="' + e + '">Desfazer última leitura</button>' : ''}
+    ${e === 'chegada' && r.saida ? `<h3>Saíram e ainda não chegaram (${sumiu.length})</h3>${sumiu.length ? listaT(sumiu) : '<p class="mut">Nenhum.</p>'}` : ''}
+    <h3>Faltam conferir na ${e === 'saida' ? 'saída' : 'chegada'} (${pend.length})</h3>
+    ${pend.length ? listaT(pend) : '<p class="mut">Todos conferidos.</p>'}`;
+}
+const listaT = arr => `<ul class="list card">${arr.map(t => `<li class="click" data-act="verT" data-k="${esc(t.k)}" style="cursor:pointer"><span><b>Adesivo ${t.ctrl}</b> · <span class="num">${esc(t.num)}</span>${t.obs ? `<br><span class="pill warn">${esc(t.obs)}</span>` : ''}</span><span class="mut">${t.itens.length} lacre(s)</span></li>`).join('')}</ul>`;
+async function diaLer(raw) {
+  const L = lot(); if (L.finalizado) return;
+  const e = S.etapa, nome = e === 'saida' ? 'saída' : 'chegada';
+  let k = keyOf(raw);
+  if (!L.trans[k] && /^\d{1,6}$/.test(raw.trim())) { const kc = transPorCtrl(L, Number(raw)); if (kc) k = kc; }
+  const T = L.trans[k];
+  if (!T) {
+    if (L.conf[k]) { flash('aviso', 'Lacre pequeno', 'Está dentro do ' + ondeEsta(L, k) + '. Leia o transporte.'); logar(L, e, raw, 'aviso', 'Lacre pequeno'); }
+    else { flash('erro', 'Transporte não encontrado', raw + ' não é um transporte deste lote.'); logar(L, e, raw, 'erro', 'Não encontrado'); L.div.push({ h: Date.now(), etapa: e, num: raw, k, tipo: 'transporte_desconhecido' }); }
+  } else if (T[e]) {
+    flash('aviso', 'Repetido · adesivo ' + T.ctrl, `Já conferido na ${nome} às ${fH(T[e])}.`); logar(L, e, raw, 'aviso', 'Repetido · adesivo ' + T.ctrl);
+  } else {
+    T[e] = Date.now(); S.undo.push({ etapa: e, tipo: 'dia', k });
+    const det = `Lacre ${T.num} · ${T.itens.length} lacre(s) dentro`;
+    if (e === 'chegada' && !T.saida) { flash('aviso', 'Adesivo ' + T.ctrl + ' · sem saída', 'Chegou, mas não foi registrado na saída. ' + det); logar(L, e, T.num, 'aviso', 'Sem registro de saída · adesivo ' + T.ctrl); }
+    else if (T.obs) { flash('aviso', 'Adesivo ' + T.ctrl + ' · atenção', T.obs + ' · ' + det); logar(L, e, T.num, 'aviso', 'Com observação · adesivo ' + T.ctrl); }
+    else { flash('ok', 'Adesivo ' + T.ctrl, det); logar(L, e, T.num, 'ok', 'OK · adesivo ' + T.ctrl); }
+  }
+  await save(L); diaInfo();
+}
+
+/* ----- Painel ----- */
+VIEWS.painel = () => {
+  const L = lot(); if (!L) return semLote();
+  const r = resumo(L);
+  const pend = Object.entries(L.aut).filter(([k]) => !L.conf[k]);
+  const divs = L.div.filter(d => d.tipo !== 'repetido');
+  $('#main').innerHTML = `<h2>${esc(L.nome)}</h2>${lembreteBackup(L)}
+    <div class="stats">
+      <div class="stat"><b>${pct(r.conf, r.aut)}%</b><span>conferido na pré</span></div>
+      <div class="stat"><b>${r.conf}/${r.aut}</b><span>lacres conferidos</span></div>
+      <div class="stat"><b>${r.pend}</b><span>autorizados não encontrados</span></div>
+      <div class="stat"><b>${r.naoRel.length}</b><span>não relacionados</span></div>
+      <div class="stat"><b>${r.nt}</b><span>transportes</span></div>
+      <div class="stat"><b>${r.media ? r.media + ' s' : '–'}</b><span>tempo médio por lacre</span></div>
+      <div class="stat"><b>${r.saida}/${r.nt}</b><span>Dia D · saída</span></div>
+      <div class="stat"><b>${r.chegada}/${r.nt}</b><span>Dia D · chegada</span></div>
+    </div>
+    <div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
+    <h3>Transportes (${r.nt})</h3>
+    ${r.nt ? `<div class="card scroll"><table><thead><tr><th>Adesivo</th><th>Lacre</th><th class="r">Qtd</th><th>Saída</th><th>Chegada</th></tr></thead><tbody>
+      ${r.tl.map(t => `<tr class="click" data-act="verT" data-k="${esc(t.k)}"><td><b>${t.ctrl}</b>${t.grande ? ' <span class="pill">grande</span>' : ''}${t.obs ? ' <span class="pill warn">obs.</span>' : ''}</td><td class="num">${esc(t.num)}</td><td class="r">${t.itens.length}</td><td>${t.saida ? '<span class="pill ok">' + fH(t.saida).slice(0, 5) + '</span>' : '–'}</td><td>${t.chegada ? '<span class="pill ok">' + fH(t.chegada).slice(0, 5) + '</span>' : '–'}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="mut">Nenhum transporte ainda.</p>'}
+    <h3>Autorizados não encontrados (${pend.length})</h3>
+    ${pend.length ? `<ul class="list card">${pend.slice(0, 300).map(([k, a]) => `<li><span class="num">${esc(a.num)}</span><span class="mut">${esc(a.info)}</span></li>`).join('')}</ul>${pend.length > 300 ? '<p class="mut">Mostrando 300. A lista completa sai no Excel/PDF.</p>' : ''}` : '<p class="mut">Nenhum pendente.</p>'}
+    <h3>Divergências (${divs.length})</h3>
+    ${divs.length ? `<ul class="list card">${divs.slice().reverse().map(d => `<li><span><span class="num">${esc(d.num)}</span><br><span class="mut">${d.tipo === 'nao_relacionado' ? 'Não relacionado na lista autorizada' : 'Transporte desconhecido no Dia D'} · ${d.etapa === 'pre' ? 'pré-conferência' : d.etapa}</span></span><span class="mut">${fDH(d.h)}</span></li>`).join('')}</ul>` : '<p class="mut">Nenhuma divergência.</p>'}
+    <div class="row" style="margin-top:16px"><button class="btn" data-act="xlsx" data-id="${L.id}">Exportar Excel</button><button class="btn ghost" data-act="pdf" data-id="${L.id}">Exportar PDF</button></div>`;
+};
+
+/* ----- Buscar ----- */
+VIEWS.buscar = () => {
+  const L = lot(); if (!L) return semLote();
+  $('#main').innerHTML = `<h2>Buscar lacre</h2><p class="mut">Descubra em qual transporte está um lacre, corrija ou desfaça uma conferência. Também aceita o nº do adesivo.</p>
+    ${scanBar('Número do lacre ou adesivo')}<div id="flash" hidden></div><div id="res"></div>`;
+  bindScan(v => { S.busca = v; Cam.stop(); buscaRes(); });
+  if (S.busca) buscaRes();
+};
+function buscaRes() {
+  const L = lot(), raw = S.busca, el = $('#res'); if (!el || !raw) return;
+  let k = keyOf(raw);
+  if (!L.trans[k] && !L.aut[k] && !L.conf[k] && /^\d{1,6}$/.test(raw.trim())) { const kc = transPorCtrl(L, Number(raw)); if (kc) k = kc; }
+  const a = L.aut[k], c = L.conf[k], T = L.trans[k], divs = L.div.filter(d => d.k === k);
+  let h = `<div class="card"><div class="mut">Lacre</div><div class="num" style="font-size:24px">${esc(a ? a.num : T ? T.num : raw)}</div>${a && a.info ? `<div class="mut">${esc(a.info)}</div>` : ''}<p>`;
+  h += a ? '<span class="pill ok">Na lista autorizada</span> ' : '<span class="pill err">Fora da lista autorizada</span> ';
+  if (T) h += `<span class="pill">Transporte · adesivo ${T.ctrl}</span>`;
+  else if (c) h += `<span class="pill ok">Conferido ${fDH(c.h)}</span>`;
+  else if (a) h += '<span class="pill warn">Ainda não conferido</span>';
+  h += '</p>';
+  if (T) h += `<button class="btn" data-act="verT" data-k="${esc(k)}">Ver transporte</button>`;
+  else if (c) {
+    const P = L.trans[c.t];
+    h += `<p>Está no <b>adesivo ${P.ctrl}</b> (lacre transporte <span class="num">${esc(P.num)}</span>, ${P.itens.length} lacres).</p>`;
+    if (!L.finalizado) h += `<div class="row"><button class="btn" data-act="mover" data-k="${esc(k)}">Mover para outro transporte</button><button class="btn ghost" data-act="tirar" data-k="${esc(k)}">Desfazer conferência</button></div>`;
+  } else if (a && !L.finalizado) h += `<button class="btn ghost sm" data-act="remAut" data-k="${esc(k)}">Remover da lista autorizada</button>`;
+  if (divs.length) h += `<p class="mut">Divergências registradas: ${divs.map(d => (d.tipo === 'repetido' ? 'leitura repetida' : d.tipo === 'nao_relacionado' ? 'não relacionado' : 'transporte desconhecido') + ' em ' + fDH(d.h)).join('; ')}</p>`;
+  el.innerHTML = h + '</div>';
+}
+
+/* ----- detalhe do transporte ----- */
+function verT(k) {
+  const L = lot(), T = L.trans[k]; if (!T) return;
+  sheet(`<h2>Adesivo ${T.ctrl}</h2>
+    <p>Lacre transporte <span class="num">${esc(T.num)}</span> ${T.grande ? '<span class="pill">lacre grande</span>' : ''}<br>
+    <span class="mut">Aberto em ${fDH(T.h)} · Saída: ${T.saida ? fDH(T.saida) : '–'} · Chegada: ${T.chegada ? fDH(T.chegada) : '–'}</span></p>
+    <label class="f"><span>Observação / lista de erros (aparece com alerta no Dia D)</span><input type="text" id="tObs" value="${esc(T.obs || '')}" ${L.finalizado ? 'disabled' : ''}></label>
+    <h3>Lacres dentro (${T.itens.length})</h3>
+    <ul class="list">${T.itens.map(i => `<li><span><span class="num">${esc(L.aut[i] ? L.aut[i].num : i)}</span>${L.aut[i] && L.aut[i].info ? `<br><span class="mut">${esc(L.aut[i].info)}</span>` : ''}</span>
+      ${!T.grande && !L.finalizado ? `<span class="row"><button class="btn sm ghost" data-act="mover" data-k="${esc(i)}">Mover</button><button class="btn sm ghost" data-act="tirar" data-k="${esc(i)}">Tirar</button></span>` : ''}</li>`).join('') || '<li class="mut">Vazio</li>'}</ul>
+    <div class="acts">${!L.finalizado && (T.grande || !T.itens.length) ? `<button class="btn danger" data-act="delT" data-k="${esc(k)}">Excluir transporte</button>` : ''}
+    ${!L.finalizado && !T.grande ? `<button class="btn ghost" data-act="usarT" data-k="${esc(k)}">Continuar enchendo</button>` : ''}
+    <button class="btn" data-act="salvarT" data-k="${esc(k)}">${L.finalizado ? 'Fechar' : 'Salvar'}</button></div>`);
+}
+
+/* ---------- exportações ---------- */
+function linhas(L) {
+  const r = resumo(L);
+  const aut = Object.entries(L.aut).map(([k, a]) => { const c = L.conf[k], T = c && L.trans[c.t]; return [a.num, a.info, c ? 'Conferido' : 'Pendente', T ? T.ctrl : '', T ? T.num : '', c ? fDH(c.h) : '']; });
+  const tr = r.tl.map(t => [t.ctrl, t.num, t.grande ? 'Lacre grande' : 'Transporte', t.itens.length, t.saida ? fDH(t.saida) : '', t.chegada ? fDH(t.chegada) : '', t.obs || '']);
+  const cont = r.tl.flatMap(t => t.itens.map(i => [t.ctrl, t.num, L.aut[i] ? L.aut[i].num : i]));
+  const nomes = { nao_relacionado: 'Não relacionado', repetido: 'Leitura repetida', transporte_desconhecido: 'Transporte desconhecido' };
+  const div = L.div.map(d => [fDH(d.h), d.etapa === 'pre' ? 'Pré-conferência' : d.etapa === 'saida' ? 'Saída' : 'Chegada', d.num, nomes[d.tipo] || d.tipo]);
+  const pend = Object.entries(L.aut).filter(([k]) => !L.conf[k]).map(([k, a]) => [a.num, a.info]);
+  const res = [['Lote', L.nome], ['Gerado em', fDH(Date.now())], ['Lacres autorizados', r.aut], ['Conferidos', r.conf], ['Percentual conferido', pct(r.conf, r.aut) + '%'], ['Autorizados não encontrados', r.pend], ['Não relacionados (fora da lista)', r.naoRel.length], ['Transportes', r.nt], ['Dia D · saída', r.saida + '/' + r.nt], ['Dia D · chegada', r.chegada + '/' + r.nt], ['Tempo médio por lacre', r.media ? r.media + ' s' : '–']];
+  return { r, aut, tr, cont, div, pend, res };
+}
+async function exportarXlsx(L) {
+  await lib('xlsx'); const d = linhas(L), wb = XLSX.utils.book_new();
+  const add = (nome, cab, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cab ? [cab, ...rows] : rows), nome);
+  add('Resumo', null, d.res);
+  add('Autorizados', ['Lacre', 'Informações', 'Situação', 'Adesivo', 'Lacre transporte', 'Conferido em'], d.aut);
+  add('Transportes', ['Adesivo', 'Lacre transporte', 'Tipo', 'Qtd lacres', 'Saída', 'Chegada', 'Observação'], d.tr);
+  add('Conteúdo dos transportes', ['Adesivo', 'Lacre transporte', 'Lacre'], d.cont);
+  add('Pendentes', ['Lacre', 'Informações'], d.pend);
+  add('Divergências', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div);
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  await salvarArquivo(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomeArq(L, 'xlsx'));
+}
+async function exportarPdf(L) {
+  await lib('jspdf'); await lib('autotable');
+  const d = linhas(L), doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+  const verde = [18, 61, 46];
+  doc.setFontSize(16); doc.text('Conferência de lacres para incineração', 40, 50);
+  doc.setFontSize(11); doc.text(L.nome + '  ·  gerado em ' + fDH(Date.now()), 40, 68);
+  const tab = (titulo, head, body) => {
+    let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 80) + 26;
+    if (y > 760) { doc.addPage(); y = 50; }
+    doc.setFontSize(12); doc.text(titulo, 40, y);
+    doc.autoTable({ startY: y + 6, head: head ? [head] : undefined, body: body.length ? body : [['Nenhum']], styles: { fontSize: 9 }, headStyles: { fillColor: verde }, margin: { left: 40, right: 40 } });
+  };
+  tab('Resumo', null, d.res);
+  tab('Transportes', ['Adesivo', 'Lacre transporte', 'Tipo', 'Qtd', 'Saída', 'Chegada', 'Obs.'], d.tr);
+  tab('Divergências (fora da lista / desconhecidos)', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div.filter(x => x[3] !== 'Leitura repetida'));
+  tab('Autorizados não encontrados', ['Lacre', 'Informações'], d.pend);
+  tab('Dia D · transportes sem saída ou sem chegada', ['Adesivo', 'Lacre transporte', 'Saída', 'Chegada'], d.tr.filter(t => !t[4] || !t[5]).map(t => [t[0], t[1], t[4] || '–', t[5] || '–']));
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.text('Página ' + i + ' de ' + n, 515, 820); }
+  await salvarArquivo(doc.output('blob'), nomeArq(L, 'pdf'));
+}
+
+/* ---------- ações (cliques) ---------- */
+const getL = id => S.lots.find(l => l.id === id);
+const A = {
+  irLotes() { S.view = 'lotes'; render(); },
+  async novoLote() {
+    const ult = [...S.lots].sort((a, b) => b.criado - a.criado)[0];
+    const v = await ask({ title: 'Novo lote de incineração', fields: [
+      { id: 'nome', label: 'Nome do lote', value: 'Incineração ' + fD(Date.now()) },
+      { id: 'ctrl', label: 'Primeiro número de adesivo (controle)', type: 'number', value: ult ? ult.prox : 1 }], ok: 'Criar' });
+    if (!v || !v.nome.trim()) return;
+    const L = { id: uid(), nome: v.nome.trim(), criado: Date.now(), finalizado: null, prox: Math.max(1, parseInt(v.ctrl) || 1), aut: {}, conf: {}, trans: {}, div: [], log: [], mudancas: 0, exportadoEm: null };
+    S.lots.push(L); S.lotId = L.id; ls.set('lotId', L.id); S.preAlvo = null; S.undo = [];
+    await save(L, false); render(); toast('Lote criado. Agora importe a lista de lacres autorizados.');
+  },
+  selLote({ id }) { S.lotId = id; ls.set('lotId', id); S.preAlvo = null; S.undo = []; S.busca = null; render(); toast('Lote aberto'); },
+  impArq({ id }) { S.impId = id; $('#fileLista').value = ''; $('#fileLista').click(); },
+  async impTxt({ id }) {
+    const v = await ask({ title: 'Colar lista autorizada', msg: 'Abra o Word ou PDF da delegacia, selecione a tabela, copie e cole aqui.', fields: [{ id: 't', label: 'Conteúdo', type: 'textarea', ph: 'Cole aqui…' }], ok: 'Ler lista' });
+    if (v && v.t.trim()) await importarTexto(getL(id), v.t, 'texto colado');
+  },
+  async addMan({ id }) {
+    const L = getL(id);
+    const v = await ask({ title: 'Adicionar lacre autorizado', fields: [{ id: 'n', label: 'Número do lacre' }, { id: 'i', label: 'Informações (IP, processo) — opcional' }], ok: 'Adicionar' });
+    if (!v || !keyOf(v.n)) return; const k = keyOf(v.n);
+    if (L.aut[k]) return toast('Esse lacre já está na lista.');
+    L.aut[k] = { num: v.n.trim(), info: v.i.trim() }; await save(L); render(); toast('Lacre adicionado');
+  },
+  modo({ m }) { S.preModo = m; ls.set('preModo', m); render(); },
+  fecharT() { S.preAlvo = null; render(); },
+  etapa({ e }) { S.etapa = e; render(); },
+  async desfazer({ e }) {
+    const L = lot(); const i = S.undo.map(u => u.etapa).lastIndexOf(e); if (i < 0) return;
+    const u = S.undo.splice(i, 1)[0];
+    if (u.tipo === 'conf') { const c = L.conf[u.k]; if (c && L.trans[c.t]) L.trans[c.t].itens = L.trans[c.t].itens.filter(x => x !== u.k); delete L.conf[u.k]; }
+    else if (u.tipo === 'trans') { const T = L.trans[u.k]; if (T && (T.grande || !T.itens.length)) { if (T.grande) delete L.conf[u.k]; if (T.ctrl === L.prox - 1) L.prox--; delete L.trans[u.k]; if (S.preAlvo === u.k) S.preAlvo = null; } else return toast('Esse transporte já tem lacres. Remova-os antes.'); }
+    else if (u.tipo === 'dia') { const T = L.trans[u.k]; if (T) T[e] = null; }
+    logar(L, e, '—', 'aviso', 'Leitura desfeita'); await save(L); render(); toast('Última leitura desfeita');
+  },
+  verT({ k }) { verT(k); },
+  async salvarT({ k }) { const L = lot(), T = L.trans[k], o = $('#tObs'); if (T && o && !L.finalizado && o.value !== (T.obs || '')) { T.obs = o.value.trim(); await save(L); } closeSheet(); render(); },
+  usarT({ k }) { closeSheet(); S.preModo = 'pequenos'; S.preAlvo = k; S.view = 'pre'; render(); },
+  async delT({ k }) {
+    const L = lot(), T = L.trans[k];
+    if (!await ask({ title: 'Excluir transporte?', msg: `Adesivo ${T.ctrl} (${T.num}) será excluído${T.grande ? ' e o lacre grande volta a ficar pendente' : ''}.`, ok: 'Excluir', danger: true })) return verT(k);
+    if (T.grande) delete L.conf[k]; delete L.trans[k]; if (S.preAlvo === k) S.preAlvo = null;
+    await save(L); render(); toast('Transporte excluído');
+  },
+  async mover({ k }) {
+    const L = lot(), c = L.conf[k]; if (!c) return;
+    const v = await ask({ title: 'Mover lacre', msg: `Para qual transporte vai o lacre ${L.aut[k] ? L.aut[k].num : k}?`, fields: [{ id: 'd', label: 'Lacre transporte ou nº do adesivo de destino' }], ok: 'Mover' });
+    if (!v) return; let d = keyOf(v.d);
+    if (!L.trans[d] && /^\d{1,6}$/.test(v.d.trim())) d = transPorCtrl(L, Number(v.d)) || d;
+    const D = L.trans[d];
+    if (!D) return toast('Transporte não encontrado neste lote.');
+    if (D.grande) return toast('Esse é um lacre grande; não recebe outros lacres.');
+    if (d === c.t) return toast('O lacre já está nesse transporte.');
+    L.trans[c.t].itens = L.trans[c.t].itens.filter(x => x !== k); D.itens.push(k); c.t = d;
+    logar(L, 'pre', L.aut[k] ? L.aut[k].num : k, 'aviso', 'Movido para adesivo ' + D.ctrl);
+    await save(L); closeSheet(); render(); toast('Lacre movido para o adesivo ' + D.ctrl);
+  },
+  async tirar({ k }) {
+    const L = lot(), c = L.conf[k]; if (!c) return;
+    if (!await ask({ title: 'Desfazer conferência?', msg: `O lacre ${L.aut[k] ? L.aut[k].num : k} sai do transporte e volta a ficar pendente.`, ok: 'Desfazer', danger: true })) return;
+    L.trans[c.t].itens = L.trans[c.t].itens.filter(x => x !== k); delete L.conf[k];
+    logar(L, 'pre', L.aut[k] ? L.aut[k].num : k, 'aviso', 'Conferência desfeita');
+    await save(L); closeSheet(); render(); toast('Conferência desfeita');
+  },
+  async remAut({ k }) {
+    const L = lot();
+    if (!await ask({ title: 'Remover da lista autorizada?', msg: `O lacre ${L.aut[k].num} deixa de constar como autorizado neste lote.`, ok: 'Remover', danger: true })) return;
+    delete L.aut[k]; await save(L); render();
+  },
+  async xlsx({ id }) { try { toast('Gerando Excel…'); await exportarXlsx(getL(id)); } catch (e) { toast(e.message); } },
+  async pdf({ id }) { try { toast('Gerando PDF…'); await exportarPdf(getL(id)); } catch (e) { toast(e.message); } },
+  async transf({ id }) {
+    const L = getL(id);
+    const v = await ask({ title: 'Arquivo de transferência', msg: 'Gera um arquivo protegido por senha com todo o lote, para continuar em outro aparelho ou guardar como cópia de segurança. Sem a senha, ninguém consegue abrir.', fields: [{ id: 'p', label: 'Senha', type: 'password' }, { id: 'p2', label: 'Repita a senha', type: 'password' }], ok: 'Gerar arquivo' });
+    if (!v) return;
+    if (v.p.length < 4) return toast('Use uma senha com pelo menos 4 caracteres.');
+    if (v.p !== v.p2) return toast('As senhas não conferem.');
+    try {
+      const L2 = JSON.parse(JSON.stringify(L)); L2.exportadoEm = Date.now(); L2.mudancas = 0;
+      const txt = await cifrar(L2, v.p);
+      await salvarArquivo(new Blob([txt], { type: 'application/json' }), nomeArq(L, 'lacres'));
+      L.exportadoEm = L2.exportadoEm; L.mudancas = 0; await save(L, false); render();
+    } catch (e) { toast('Erro: ' + e.message); }
+  },
+  abrirTransf() { $('#fileTransf').value = ''; $('#fileTransf').click(); },
+  async finalizar({ id }) {
+    const L = getL(id), outros = S.lots.filter(l => l.id !== id && l.finalizado);
+    const okv = await ask({ title: 'Finalizar lote?', html: `<p>O lote <b>${esc(L.nome)}</b> fica somente para consulta.</p>${outros.length ? `<p>Os lotes finalizados anteriores serão <b>apagados deste aparelho</b>: ${outros.map(o => esc(o.nome)).join(', ')}. Exporte-os antes, se precisar.</p>` : ''}`, ok: 'Finalizar' });
+    if (!okv) return;
+    for (const o of outros) { await DB.del(o.id); }
+    S.lots = S.lots.filter(l => !outros.includes(l)); L.finalizado = Date.now();
+    await save(L, false); render(); toast('Lote finalizado');
+  },
+  async reabrir({ id }) { const L = getL(id); L.finalizado = null; await save(L, false); render(); },
+  async delLote({ id }) {
+    const L = getL(id);
+    if (!await ask({ title: 'Excluir lote?', msg: `O lote "${L.nome}" será apagado deste aparelho. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+    await DB.del(id); S.lots = S.lots.filter(l => l.id !== id); if (S.lotId === id) S.lotId = null; render();
+  }
+};
+
+/* ---------- eventos ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const f = A[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset); }
+});
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) { S.view = b.dataset.view; render(); window.scrollTo(0, 0); } });
+$('#somBtn').onclick = () => { S.som = !S.som; ls.set('som', S.som ? '1' : '0'); render(); if (S.som) BEEP.ok(); };
+$('#fileLista').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { toast('Lendo arquivo…'); await importarTexto(getL(S.impId), await arquivoParaTexto(f), f.name); } catch (err) { toast('Não consegui ler o arquivo: ' + err.message); }
+};
+$('#fileTransf').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const v = await ask({ title: 'Importar arquivo de transferência', msg: f.name, fields: [{ id: 'p', label: 'Senha do arquivo', type: 'password' }], ok: 'Abrir' });
+  if (!v) return;
+  let L; try { L = await decifrar(await f.text(), v.p); } catch (err) { return toast('Senha incorreta ou arquivo inválido.'); }
+  const atual = getL(L.id);
+  if (atual) {
+    const okv = await ask({ title: 'Substituir lote?', html: `<p>O lote <b>${esc(L.nome)}</b> já existe neste aparelho.</p><p>Neste aparelho: atualizado em ${fDH(atual.atualizado)}<br>No arquivo: atualizado em ${fDH(L.atualizado)}</p>${(atual.atualizado || 0) > (L.atualizado || 0) ? '<p><b>Atenção:</b> a versão deste aparelho é mais recente que a do arquivo.</p>' : ''}`, ok: 'Substituir pelo arquivo', danger: (atual.atualizado || 0) > (L.atualizado || 0) });
+    if (!okv) return;
+    S.lots = S.lots.filter(l => l.id !== L.id);
+  }
+  S.lots.push(L); S.lotId = L.id; ls.set('lotId', L.id); S.undo = []; S.preAlvo = null;
+  await DB.put(L); render(); toast('Lote importado: ' + L.nome);
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) Cam.stop(); });
+
+/* ---------- início ---------- */
+(async () => {
+  try {
+    await DB.open(); S.lots = await DB.all();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (e) {
+    $('#main').innerHTML = '<div class="empty"><h2>Armazenamento indisponível</h2><p>O navegador bloqueou o armazenamento local (modo anônimo?). Abra o app numa janela normal.</p></div>';
+    return;
+  }
+  if (!lot()) S.lotId = null;
+  S.view = lot() ? 'pre' : 'lotes';
+  render();
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
