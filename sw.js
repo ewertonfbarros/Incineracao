@@ -1,6 +1,6 @@
 // Guarda o app e as bibliotecas no aparelho para funcionar sem internet.
 // Nenhum dado de lacre passa por aqui: os dados ficam no IndexedDB do aparelho.
-const VERSAO = 'lacres-v2';
+const VERSAO = 'lacres-v3';
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin === location.origin) {
     // App: tenta a rede (para receber atualizações), cai no cache sem internet.
-    e.respondWith(fetch(req).then(r => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
       const copia = r.clone();
       caches.open(VERSAO).then(c => c.put(req, copia));
       return r;

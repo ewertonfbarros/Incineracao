@@ -468,7 +468,7 @@ VIEWS.lotes = () => {
         <p class="mut" style="margin:8px 0">Dia D: saída ${r.saida}/${r.nt} · chegada ${r.chegada}/${r.nt}<br>Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>
         <div class="row">
           ${atual ? '' : `<button class="btn sm" data-act="selLote" data-id="${L.id}">Abrir</button>`}
-          ${L.finalizado ? '' : `<button class="btn sm ghost" data-act="impArq" data-id="${L.id}">Importar lista (Word, PDF ou Excel)</button><button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar texto</button><button class="btn sm ghost" data-act="addMan" data-id="${L.id}">Adicionar lacre</button>`}
+          ${L.finalizado ? '' : `<button class="btn sm ghost" data-act="importar" data-id="${L.id}">Importar lista autorizada</button>`}
         </div>
         <div class="row" style="margin-top:8px">
           <button class="btn sm ghost" data-act="xlsx" data-id="${L.id}">Exportar Excel</button>
@@ -490,7 +490,7 @@ VIEWS.pre = () => {
   const nAut = Object.keys(L.aut).length, T = S.preAlvo && L.trans[S.preAlvo];
   $('#main').innerHTML = `${lembreteBackup(L)}
     ${L.finalizado ? '<div class="banner">Lote finalizado: somente consulta. Reabra na aba Lotes para alterar.</div>' : ''}
-    ${!nAut ? `<div class="banner">A lista de lacres autorizados está vazia. <button class="btn sm" data-act="impArq" data-id="${L.id}">Importar lista</button> <button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar texto</button></div>` : ''}
+    ${!nAut ? `<div class="banner">A lista de lacres autorizados está vazia. <button class="btn sm" data-act="importar" data-id="${L.id}">Importar lista autorizada</button></div>` : ''}
     <div class="seg" role="group" aria-label="Modo">
       <button data-act="modo" data-m="pequenos" aria-pressed="${S.preModo === 'pequenos'}">Pequenos no transporte</button>
       <button data-act="modo" data-m="grandes" aria-pressed="${S.preModo === 'grandes'}">Lacres grandes</button>
@@ -748,7 +748,21 @@ const A = {
     await save(L, false); render(); toast('Lote criado. Agora importe a lista de lacres autorizados.');
   },
   selLote({ id }) { S.lotId = id; ls.set('lotId', id); S.preAlvo = null; S.undo = []; S.busca = null; render(); toast('Lote aberto'); },
-  impArq({ id }) { S.impId = id; $('#fileLista').value = ''; $('#fileLista').click(); },
+  importar({ id }) {
+    const L = getL(id), n = Object.keys(L.aut).length;
+    sheet(`<h2>Importar lista autorizada</h2>
+      <p>Escolha o arquivo enviado pela delegacia. O app encontra os números de lacre sozinho e mostra uma prévia antes de adicionar.</p>
+      ${n ? `<p class="mut">Este lote já tem ${n} lacres autorizados. Os novos são somados; os repetidos são ignorados.</p>` : ''}
+      <button class="btn" style="width:100%;min-height:64px;flex-direction:column;gap:0" data-act="impArq" data-id="${id}">Escolher arquivo<span style="font-weight:400;font-size:14px;opacity:.85">Word (.docx), PDF, Excel ou CSV</span></button>
+      <h3>Outras opções</h3>
+      <ul class="list">
+        <li><span>Colar texto<br><span class="mut">Copiar e colar a tabela, se o arquivo não for lido (ex.: Word .doc antigo)</span></span><button class="btn sm ghost" data-act="impTxt" data-id="${id}">Colar</button></li>
+        <li><span>Adicionar um lacre<br><span class="mut">Digitar um número avulso</span></span><button class="btn sm ghost" data-act="addMan" data-id="${id}">Adicionar</button></li>
+      </ul>
+      <div class="acts"><button class="btn ghost" data-act="fecharSheet">Fechar</button></div>`);
+  },
+  fecharSheet() { closeSheet(); },
+  impArq({ id }) { closeSheet(); S.impId = id; $('#fileLista').value = ''; $('#fileLista').click(); },
   async impTxt({ id }) {
     const v = await ask({ title: 'Colar lista autorizada', msg: 'Alternativa para quando o arquivo não puder ser lido: copie a tabela do documento e cole aqui.', fields: [{ id: 't', label: 'Conteúdo', type: 'textarea', ph: 'Cole aqui…' }], ok: 'Ler lista' });
     if (v && v.t.trim()) await importarTexto(getL(id), v.t, 'texto colado');
