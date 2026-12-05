@@ -368,9 +368,18 @@ async function pdfParaTexto(file) {
       const y = it.transform[5], x = it.transform[4];
       let r = rows.find(r => Math.abs(r.y - y) < 3);
       if (!r) { r = { y, its: [] }; rows.push(r); }
-      r.its.push({ x, s: it.str });
+      r.its.push({ x, w: it.width || 0, fs: Math.hypot(it.transform[2], it.transform[3]) || 10, s: it.str });
     }
-    rows.sort((a, b) => b.y - a.y).forEach(r => linhas.push(r.its.sort((a, b) => a.x - b.x).map(i => i.s).join('\t')));
+    // Junta os pedaços conforme a distância entre eles: colados = mesma palavra
+    // (ex.: "1004169" + "-" + "53.2025..." = um número de processo), perto = espaço, longe = outra coluna.
+    rows.sort((a, b) => b.y - a.y).forEach(r => {
+      const its = r.its.sort((a, b) => a.x - b.x); let txt = '', fim = null;
+      for (const i of its) {
+        if (fim !== null) { const gap = i.x - fim; txt += gap < i.fs * 0.12 ? '' : gap < i.fs * 0.6 ? ' ' : '\t'; }
+        txt += i.s; fim = i.x + i.w;
+      }
+      linhas.push(txt);
+    });
   }
   const txt = linhas.join('\n');
   if (!txt.replace(/\s/g, '')) throw new Error('o PDF não tem texto (parece ser uma imagem digitalizada). Peça à delegacia o arquivo original em Word ou PDF gerado pelo computador.');
