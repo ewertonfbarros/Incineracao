@@ -499,8 +499,8 @@ VIEWS.pre = () => {
       <button data-act="modo" data-m="grandes" aria-pressed="${S.preModo === 'grandes'}">Lacres grandes</button>
     </div>
     ${S.preModo === 'pequenos' ? (T
-      ? `<div class="card alvo"><div><div class="mut">Adesivo</div><div class="big">${T.ctrl}</div></div><div style="flex:1"><div class="mut">Transporte atual</div><div class="num">${esc(T.num)}</div><div class="mut">${T.itens.length} lacre(s) dentro</div></div><button class="btn sm ghost" data-act="fecharT">Fechar</button></div>`
-      : `<div class="card alvo"><div style="flex:1"><b>Leia primeiro o lacre transporte</b><div class="mut">Depois leia os lacres pequenos que vão dentro dele.</div></div></div>`)
+      ? `<div class="card alvo"><div><div class="mut">Adesivo</div><div class="big">${T.ctrl}</div></div><div style="flex:1"><div class="mut">Transporte atual</div><div class="num">${esc(T.num)}</div><div class="mut">${T.itens.length} lacre(s) dentro</div></div><button class="btn sm ghost" data-act="fecharT">Fechar e abrir outro</button></div>`
+      : `<div class="card alvo"><div style="flex:1"><b>Leia o lacre transporte</b><div class="mut">Ele não precisa estar na lista autorizada. Depois leia os lacres pequenos que vão dentro dele.</div></div></div>`)
       : `<div class="card alvo"><div style="flex:1"><b>Cada leitura vira um transporte</b><div class="mut">O app mostra o número do adesivo a colar no lacre.</div></div></div>`}
     ${L.finalizado ? '' : scanBar(S.preModo === 'pequenos' && !T ? 'Lacre transporte' : 'Número do lacre')}
     <div id="flash" class="flash idle"><b>Pronto para leitura</b><span>Use a câmera, o leitor USB ou digite e aperte OK.</span></div>
@@ -531,24 +531,28 @@ async function abrirTransporte(L, raw, k, modoGrandes) {
     S.preAlvo = k; render(); flash('ok', 'Transporte retomado', `Adesivo ${T.ctrl} · ${T.itens.length} lacre(s) dentro`); return;
   }
   if (L.conf[k]) { flash('aviso', 'Repetido', 'Já está no ' + ondeEsta(L, k) + '.'); logar(L, 'pre', raw, 'aviso', 'Repetido · ' + ondeEsta(L, k)); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'repetido' }); return; }
-  if (L.aut[k]) { // lacre grande autorizado: vira transporte com o próprio número
+  if (modoGrandes) {
+    if (!L.aut[k]) { naoRel(L, raw, k); return; }
+    // lacre grande autorizado: vira transporte com o próprio número
     const ctrl = L.prox++;
     L.trans[k] = { num: raw, ctrl, grande: true, h: Date.now(), itens: [k], obs: '' };
     L.conf[k] = { t: k, h: Date.now() };
     S.undo.push({ etapa: 'pre', tipo: 'trans', k });
     logar(L, 'pre', raw, 'ok', 'Lacre grande · adesivo ' + ctrl);
-    flash('ok', 'Adesivo ' + ctrl, `Lacre grande ${raw} registrado como transporte.` + (modoGrandes ? '' : ' Para os pequenos, leia um lacre transporte.'));
+    flash('ok', 'Adesivo ' + ctrl, `Lacre grande ${raw} registrado como transporte.`);
     return;
   }
-  if (modoGrandes) { naoRel(L, raw, k); return; }
-  BEEP.aviso();
-  const okv = await ask({ title: 'Abrir lacre transporte?', msg: `O lacre ${raw} não está na lista autorizada. Usar como lacre transporte (envelope que vai receber os lacres pequenos)?`, ok: 'Usar como transporte' });
-  if (!okv) { flash('erro', 'Não relacionado', raw + ' não está na lista autorizada.'); logar(L, 'pre', raw, 'erro', 'Não relacionado'); L.div.push({ h: Date.now(), etapa: 'pre', num: raw, k, tipo: 'nao_relacionado' }); return; }
+  // Modo "pequenos": o lacre transporte nunca está na lista autorizada.
+  if (L.aut[k]) {
+    flash('aviso', 'Abra o transporte primeiro', `${raw} está na lista autorizada (é um lacre a ser guardado). Leia antes o lacre transporte que vai recebê-lo.`);
+    logar(L, 'pre', raw, 'aviso', 'Lido sem transporte aberto');
+    return;
+  }
   const ctrl = L.prox++;
   L.trans[k] = { num: raw, ctrl, grande: false, h: Date.now(), itens: [], obs: '' };
   S.preAlvo = k; S.undo.push({ etapa: 'pre', tipo: 'trans', k });
   logar(L, 'pre', raw, 'ok', 'Novo transporte · adesivo ' + ctrl);
-  render(); flash('ok', 'Adesivo ' + ctrl, 'Transporte aberto. Agora leia os lacres pequenos.');
+  render(); flash('ok', 'Adesivo ' + ctrl, `Transporte ${raw} aberto. Cole o adesivo ${ctrl} e leia os lacres pequenos.`);
 }
 function naoRel(L, raw, k) {
   flash('erro', 'Não relacionado', raw + ' não está na lista autorizada. Informe ao responsável da delegacia.');
@@ -611,6 +615,7 @@ async function diaLer(raw) {
     T[e] = Date.now(); S.undo.push({ etapa: e, tipo: 'dia', k });
     const det = `Lacre ${T.num} · ${T.itens.length} lacre(s) dentro`;
     if (e === 'chegada' && !T.saida) { flash('aviso', 'Adesivo ' + T.ctrl + ' · sem saída', 'Chegou, mas não foi registrado na saída. ' + det); logar(L, e, T.num, 'aviso', 'Sem registro de saída · adesivo ' + T.ctrl); }
+    else if (!T.grande && !T.itens.length) { flash('aviso', 'Adesivo ' + T.ctrl + ' · vazio', 'Este transporte não tem nenhum lacre registrado na pré-conferência.'); logar(L, e, T.num, 'aviso', 'Transporte vazio · adesivo ' + T.ctrl); }
     else if (T.obs) { flash('aviso', 'Adesivo ' + T.ctrl + ' · atenção', T.obs + ' · ' + det); logar(L, e, T.num, 'aviso', 'Com observação · adesivo ' + T.ctrl); }
     else { flash('ok', 'Adesivo ' + T.ctrl, det); logar(L, e, T.num, 'ok', 'OK · adesivo ' + T.ctrl); }
   }
