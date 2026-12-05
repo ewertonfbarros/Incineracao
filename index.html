@@ -297,16 +297,21 @@ function bindScan(handler) {
 
 /* ---------- importação da lista autorizada ---------- */
 // Um lacre é um "pedaço" de 6 a 9 dígitos (opcionalmente com até 3 letras antes ou 1 depois).
+// Prioridade para 8 dígitos (padrão atual): se a linha tem um número de 8 dígitos, só ele é lacre.
+// 7 dígitos = 8 dígitos sem o zero inicial (o Excel costuma apagar esse zero): mostrado com o zero.
+const fmtLacre = t => /^\d{7}$/.test(t) ? '0' + t : t;
+const eh8 = t => /^\d{8}$/.test(t);
 // Números de processo (com - e .) e IP (com /) não são confundidos com lacres.
 function parseLista(text) {
   const out = [], vistos = new Set(); let dup = 0;
   for (const linha of String(text).split(/\r?\n/)) {
     // tira pontuação nas pontas ("7010651." ou "(7010651)"), mantém a de dentro (processos, IP)
-    const toks = linha.split(/[\s;,|\t ]+/).map(t => t.replace(/^[^\w]+|[^\w]+$/g, '')).filter(Boolean);
-    const lac = toks.filter(t => /^[A-Za-z]{0,3}\d{6,9}[A-Za-z]?$/.test(t));
+    const toks = linha.split(/[\s;,|\t ]+/).map(t => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+    const cand = toks.filter(t => /^[A-Za-z]{0,3}\d{6,9}[A-Za-z]?$/.test(t));
+    const oito = cand.filter(eh8), lac = oito.length ? oito : cand;
     if (!lac.length) continue;
     const info = toks.filter(t => !lac.includes(t)).join(' ').trim().slice(0, 200);
-    for (const n of lac) { const k = keyOf(n); if (vistos.has(k)) { dup++; continue; } vistos.add(k); out.push({ num: n, k, info }); }
+    for (const n of lac) { const k = keyOf(n); if (vistos.has(k)) { dup++; continue; } vistos.add(k); out.push({ num: fmtLacre(n), k, info }); }
   }
   return { itens: out, dup };
 }
@@ -368,9 +373,18 @@ async function pdfParaTexto(file) {
       const y = it.transform[5], x = it.transform[4];
       let r = rows.find(r => Math.abs(r.y - y) < 3);
       if (!r) { r = { y, its: [] }; rows.push(r); }
-      r.its.push({ x, s: it.str });
+      r.its.push({ x, w: it.width || 0, fs: Math.hypot(it.transform[2], it.transform[3]) || 10, s: it.str });
     }
-    rows.sort((a, b) => b.y - a.y).forEach(r => linhas.push(r.its.sort((a, b) => a.x - b.x).map(i => i.s).join('\t')));
+    // Junta os pedaços conforme a distância entre eles: colados = mesma palavra
+    // (ex.: "1004169" + "-" + "53.2025..." = um número de processo), perto = espaço, longe = outra coluna.
+    rows.sort((a, b) => b.y - a.y).forEach(r => {
+      const its = r.its.sort((a, b) => a.x - b.x); let txt = '', fim = null;
+      for (const i of its) {
+        if (fim !== null) { const gap = i.x - fim; txt += gap < i.fs * 0.12 ? '' : gap < i.fs * 0.6 ? ' ' : '\t'; }
+        txt += i.s; fim = i.x + i.w;
+      }
+      linhas.push(txt);
+    });
   }
   const txt = linhas.join('\n');
   if (!txt.replace(/\s/g, '')) throw new Error('o PDF não tem texto (parece ser uma imagem digitalizada). Peça à delegacia o arquivo original em Word ou PDF gerado pelo computador.');
@@ -389,10 +403,11 @@ async function importarTexto(L, text, origem) {
   const { itens, dup } = parseLista(text);
   if (!itens.length) { await ask({ title: 'Nenhum lacre encontrado', msg: 'Não encontrei números de lacre nesse conteúdo. Confira se a lista tem os números (6 a 9 dígitos) ou adicione manualmente.', cancel: '' }); return; }
   const novos = itens.filter(i => !L.aut[i.k]);
-  const amostra = itens.slice(0, 8).map(i => `<li><span class="num">${esc(i.num)}</span><span class="mut">${esc(i.info)}</span></li>`).join('');
+  const li = i => `<li><span class="num">${esc(i.num)}</span><span class="mut">${esc(i.info)}</span></li>`;
+  const fora = itens.filter(i => !eh8(i.num)), amostra = itens.filter(i => eh8(i.num)).slice(0, 8).map(li).join('');
   const okv = await ask({
     title: 'Confirmar importação',
-    html: `<p><b>${itens.length}</b> lacres encontrados em ${esc(origem)}.<br><b>${novos.length}</b> novos · ${itens.length - novos.length} já estavam no lote${dup ? ` · ${dup} repetidos na própria lista (ignorados)` : ''}.</p><p class="mut">Primeiros itens:</p><ul class="list">${amostra}</ul>`,
+    html: `<p><b>${itens.length}</b> lacres encontrados em ${esc(origem)}.<br><b>${novos.length}</b> novos · ${itens.length - novos.length} já estavam no lote${dup ? ` · ${dup} repetidos na própria lista (ignorados)` : ''}.</p>${fora.length ? `<div class="banner"><b>Confira ${fora.length === 1 ? 'este número' : 'estes ' + fora.length + ' números'}: não ${fora.length === 1 ? 'tem' : 'têm'} 8 dígitos.</b> Se não for lacre, toque em Cancelar e ajuste a lista, ou remova depois em Buscar.</div><ul class="list">${fora.slice(0, 30).map(li).join('')}</ul>` : ''}${amostra ? `<p class="mut">Primeiros itens:</p><ul class="list">${amostra}</ul>` : ''}`,
     ok: `Adicionar ${novos.length}`
   });
   if (!okv) return;
@@ -780,9 +795,10 @@ const A = {
   async addMan({ id }) {
     const L = getL(id);
     const v = await ask({ title: 'Adicionar lacre autorizado', fields: [{ id: 'n', label: 'Número do lacre' }, { id: 'i', label: 'Informações (IP, processo) — opcional' }], ok: 'Adicionar' });
-    if (!v || !keyOf(v.n)) return; const k = keyOf(v.n);
+    if (!v || !keyOf(v.n)) return; const k = keyOf(v.n), num = fmtLacre(v.n.trim());
     if (L.aut[k]) return toast('Esse lacre já está na lista.');
-    L.aut[k] = { num: v.n.trim(), info: v.i.trim() }; await save(L); render(); toast('Lacre adicionado');
+    if (!eh8(num) && !await ask({ title: 'Conferir número', msg: `O número ${num} não tem 8 dígitos, o padrão dos lacres atuais. Adicionar mesmo assim?`, ok: 'Adicionar' })) return;
+    L.aut[k] = { num, info: v.i.trim() }; await save(L); render(); toast('Lacre adicionado');
   },
   modo({ m }) { S.preModo = m; ls.set('preModo', m); render(); },
   fecharT() { S.preAlvo = null; render(); },
