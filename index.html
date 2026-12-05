@@ -29,9 +29,10 @@ header img{height:38px;width:auto;flex:none;filter:drop-shadow(0 1px 1px #0005)}
 header h1{font-size:17px;line-height:1.2;margin:0;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header small{display:block;font-weight:500;opacity:.85;font-size:12px}
 main{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom))}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-top:3px solid transparent;background:none;padding:6px 2px 10px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
 nav button svg{width:24px;height:24px}
+nav button[hidden]{display:none}
 nav button[aria-current=true]{color:var(--brand);font-weight:700;border-top-color:var(--brand)}
 h2{font-size:22px;line-height:1.15;margin:4px 0 12px;color:var(--brand)}
 h3{font-size:16px;margin:22px 0 8px;color:var(--brand)}
@@ -162,7 +163,17 @@ const lot = () => S.lots.find(l => l.id === S.lotId) || null;
 const transList = L => Object.entries(L.trans).map(([k, t]) => ({ k, ...t })).sort((a, b) => a.ctrl - b.ctrl);
 const transPorCtrl = (L, n) => Object.keys(L.trans).find(k => L.trans[k].ctrl === n);
 
+// Lote "Somente Dia D": sem pré-conferência; cada lacre autorizado é conferido direto no Dia D,
+// sem lacre transporte e sem número de controle. Internamente cada lacre vira o seu próprio "transporte".
+const DIR = L => !!L && L.modo === 'direto';
+const nomeT = (L, t) => DIR(L) ? 'Lacre ' + t.num : 'Controle ' + t.ctrl;
+function syncDireto(L) {
+  if (!DIR(L)) return;
+  for (const [k, a] of Object.entries(L.aut)) if (!L.trans[k]) L.trans[k] = { num: a.num, ctrl: L.prox++, grande: true, h: Date.now(), itens: [k], obs: '', direto: true };
+  for (const k of Object.keys(L.trans)) if (!L.aut[k] && !L.trans[k].saida && !L.trans[k].chegada) delete L.trans[k];
+}
 async function save(L, contar = true) {
+  syncDireto(L);
   L.atualizado = Date.now();
   if (contar) L.mudancas = (L.mudancas || 0) + 1;
   try { await DB.put(L); } catch (e) { toast('Erro ao salvar no aparelho: ' + e.message); }
@@ -203,7 +214,9 @@ function ask({ title, msg = '', html = '', fields = [], ok = 'OK', cancel = 'Can
   return new Promise(resolve => {
     const m = $('#modal'), box = m.querySelector('.box');
     box.innerHTML = `<h2>${esc(title)}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}${html}
-      <form id="askF">${fields.map(f => f.type === 'textarea'
+      <form id="askF">${fields.map(f => f.type === 'select'
+        ? `<label class="f"><span>${esc(f.label)}</span><select id="ask_${f.id}" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;background:var(--card)">${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === f.value ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
+        : f.type === 'textarea'
         ? `<label class="f"><span>${esc(f.label)}</span><textarea id="ask_${f.id}" rows="8" placeholder="${esc(f.ph || '')}">${esc(f.value || '')}</textarea></label>`
         : `<label class="f"><span>${esc(f.label)}</span><input id="ask_${f.id}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" placeholder="${esc(f.ph || '')}" autocomplete="off"></label>`).join('')}
       <div class="acts">${cancel ? `<button type="button" class="btn ghost" id="askC">${esc(cancel)}</button>` : ''}<button class="btn ${danger ? 'danger' : ''}" id="askO">${esc(ok)}</button></div></form>`;
@@ -462,6 +475,8 @@ function render() {
   const L = lot();
   $('#hLote').textContent = 'POLITEC · ' + (L ? L.nome + (L.finalizado ? ' (finalizado)' : '') : 'nenhum lote aberto');
   $('#somBtn').textContent = 'Som: ' + (S.som ? 'ligado' : 'desligado');
+  if (DIR(L) && S.view === 'pre') S.view = 'dia';
+  $('#nav [data-view=pre]').hidden = DIR(L);
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.view === S.view));
   VIEWS[S.view]();
 }
@@ -482,10 +497,13 @@ VIEWS.lotes = () => {
       const r = resumo(L), atual = L.id === S.lotId;
       return `<div class="card" style="${atual ? 'border:2px solid var(--brand)' : ''}">
         <div class="row" style="justify-content:space-between"><div><b style="font-size:18px">${esc(L.nome)}</b><div class="mut">Criado em ${fD(L.criado)}${L.finalizado ? ' · finalizado em ' + fD(L.finalizado) : ''}</div></div>
-        ${L.finalizado ? '<span class="pill">Finalizado</span>' : atual ? '<span class="pill ok">Aberto neste aparelho</span>' : ''}</div>
-        <p style="margin:10px 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:30px;line-height:1;color:var(--brand)">${pct(r.conf, r.aut)}%</b><span>${r.conf} de ${r.aut} conferidos · ${r.nt} transportes</span></p>
+        <span class="row" style="gap:6px">${DIR(L) ? '<span class="pill warn">Somente Dia D</span>' : ''}${L.finalizado ? '<span class="pill">Finalizado</span>' : atual ? '<span class="pill ok">Aberto neste aparelho</span>' : ''}</span></div>
+        ${DIR(L)
+          ? `<p style="margin:10px 0 6px;display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap"><span><b style="font-size:30px;line-height:1;color:var(--brand)">${pct(r.saida, r.aut)}%</b> saída</span><span><b style="font-size:30px;line-height:1;color:var(--brand)">${pct(r.chegada, r.aut)}%</b> chegada</span><span class="mut">${r.aut} lacres</span></p>
+        <p class="mut" style="margin:8px 0">Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>`
+          : `<p style="margin:10px 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:30px;line-height:1;color:var(--brand)">${pct(r.conf, r.aut)}%</b><span>${r.conf} de ${r.aut} conferidos · ${r.nt} transportes</span></p>
         <div class="bar"><i style="width:${pct(r.conf, r.aut)}%"></i></div>
-        <p class="mut" style="margin:8px 0">Dia D: saída ${r.saida}/${r.nt} · chegada ${r.chegada}/${r.nt}<br>Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>
+        <p class="mut" style="margin:8px 0">Dia D: saída ${r.saida}/${r.nt} · chegada ${r.chegada}/${r.nt}<br>Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>`}
         <div class="row">
           ${atual ? '' : `<button class="btn sm" data-act="selLote" data-id="${L.id}">Abrir</button>`}
           ${L.finalizado ? '' : `<button class="btn sm ghost" data-act="importar" data-id="${L.id}">Importar lista autorizada</button>`}
@@ -598,8 +616,9 @@ VIEWS.dia = () => {
       <button data-act="etapa" data-e="saida" aria-pressed="${e === 'saida'}">1ª · Saída (caminhão)</button>
       <button data-act="etapa" data-e="chegada" aria-pressed="${e === 'chegada'}">2ª · Chegada (forno)</button>
     </div>
-    ${L.finalizado ? '' : scanBar('Lacre transporte ou nº de controle')}
-    <div id="flash" class="flash idle"><b>${e === 'saida' ? 'Conferência de saída' : 'Conferência de chegada'}</b><span>Leia o lacre transporte ou digite o número de controle.</span></div>
+    ${DIR(L) && !Object.keys(L.aut).length ? `<div class="banner">A lista de lacres autorizados está vazia. <button class="btn sm" data-act="importar" data-id="${L.id}">Importar lista autorizada</button></div>` : ''}
+    ${L.finalizado ? '' : scanBar(DIR(L) ? 'Número do lacre' : 'Lacre transporte ou nº de controle')}
+    <div id="flash" class="flash idle"><b>${e === 'saida' ? 'Conferência de saída' : 'Conferência de chegada'}</b><span>${DIR(L) ? 'Lote somente Dia D: leia cada lacre da relação.' : 'Leia o lacre transporte ou digite o número de controle.'}</span></div>
     <div id="diaInfo"></div>`;
   if (!L.finalizado) bindScan(diaLer);
   diaInfo();
@@ -609,31 +628,33 @@ function diaInfo() {
   const r = resumo(L), e = S.etapa, feitos = e === 'saida' ? r.saida : r.chegada;
   const pend = r.tl.filter(t => !t[e]);
   const sumiu = e === 'chegada' ? r.tl.filter(t => t.saida && !t.chegada) : [];
-  el.innerHTML = `<div class="card hero"><div class="p">${pct(feitos, r.nt)}%</div><div><b>${feitos} de ${r.nt} transportes conferidos</b><div class="mut">${e === 'saida' ? 'Saída (caminhão)' : 'Chegada (forno)'} · ${e === 'saida' ? 'chegada: ' + r.chegada + '/' + r.nt : 'saída: ' + r.saida + '/' + r.nt}</div></div><div class="bar"><i style="width:${pct(feitos, r.nt)}%"></i></div></div>
+  el.innerHTML = `<div class="card hero"><div class="p">${pct(feitos, r.nt)}%</div><div><b>${feitos} de ${r.nt} ${DIR(L) ? 'lacres' : 'transportes'} conferidos</b><div class="mut">${e === 'saida' ? 'Saída (caminhão)' : 'Chegada (forno)'} · ${e === 'saida' ? 'chegada: ' + r.chegada + '/' + r.nt : 'saída: ' + r.saida + '/' + r.nt}</div></div><div class="bar"><i style="width:${pct(feitos, r.nt)}%"></i></div></div>
     ${S.undo.some(u => u.etapa === e) && !L.finalizado ? '<button class="btn sm ghost" data-act="desfazer" data-e="' + e + '">Desfazer última leitura</button>' : ''}
-    ${e === 'chegada' && r.saida ? `<h3>Saíram e ainda não chegaram (${sumiu.length})</h3>${sumiu.length ? listaT(sumiu) : '<p class="mut">Nenhum.</p>'}` : ''}
+    ${e === 'chegada' && r.saida ? `<h3>Saíram e ainda não chegaram (${sumiu.length})</h3>${sumiu.length ? listaT(sumiu, L) : '<p class="mut">Nenhum.</p>'}` : ''}
     <h3>Faltam conferir na ${e === 'saida' ? 'saída' : 'chegada'} (${pend.length})</h3>
-    ${pend.length ? listaT(pend) : '<p class="mut">Todos conferidos.</p>'}`;
+    ${pend.length ? listaT(pend, L) : '<p class="mut">Todos conferidos.</p>'}`;
 }
-const listaT = arr => `<ul class="list card">${arr.map(t => `<li class="click" data-act="verT" data-k="${esc(t.k)}" style="cursor:pointer"><span><b>Controle ${t.ctrl}</b> · <span class="num">${esc(t.num)}</span>${t.obs ? `<br><span class="pill warn">${esc(t.obs)}</span>` : ''}</span><span class="mut">${t.itens.length} lacre(s)</span></li>`).join('')}</ul>`;
+const listaT = (arr, L) => `<ul class="list card">${arr.map(t => `<li class="click" data-act="verT" data-k="${esc(t.k)}" style="cursor:pointer"><span>${DIR(L) ? `<span class="num">${esc(t.num)}</span>${L.aut[t.k] && L.aut[t.k].info ? `<br><span class="mut">${esc(L.aut[t.k].info)}</span>` : ''}` : `<b>Controle ${t.ctrl}</b> · <span class="num">${esc(t.num)}</span>`}${t.obs ? `<br><span class="pill warn">${esc(t.obs)}</span>` : ''}</span>${DIR(L) ? '' : `<span class="mut">${t.itens.length} lacre(s)</span>`}</li>`).join('')}</ul>`;
 async function diaLer(raw) {
   const L = lot(); if (L.finalizado) return;
-  const e = S.etapa, nome = e === 'saida' ? 'saída' : 'chegada';
+  const e = S.etapa, nome = e === 'saida' ? 'saída' : 'chegada', dir = DIR(L);
   let k = keyOf(raw);
-  if (!L.trans[k] && /^\d{1,6}$/.test(raw.trim())) { const kc = transPorCtrl(L, Number(raw)); if (kc) k = kc; }
+  if (!dir && !L.trans[k] && /^\d{1,6}$/.test(raw.trim())) { const kc = transPorCtrl(L, Number(raw)); if (kc) k = kc; }
   const T = L.trans[k];
   if (!T) {
-    if (L.conf[k]) { flash('aviso', 'Lacre pequeno', 'Está dentro do ' + ondeEsta(L, k) + '. Leia o transporte.'); logar(L, e, raw, 'aviso', 'Lacre pequeno'); }
+    if (dir) { flash('erro', 'Não relacionado', raw + ' não está na lista autorizada. Informe ao responsável da delegacia.'); logar(L, e, raw, 'erro', 'Não relacionado'); L.div.push({ h: Date.now(), etapa: e, num: raw, k, tipo: 'nao_relacionado' }); }
+    else if (L.conf[k]) { flash('aviso', 'Lacre pequeno', 'Está dentro do ' + ondeEsta(L, k) + '. Leia o transporte.'); logar(L, e, raw, 'aviso', 'Lacre pequeno'); }
     else { flash('erro', 'Transporte não encontrado', raw + ' não é um transporte deste lote.'); logar(L, e, raw, 'erro', 'Não encontrado'); L.div.push({ h: Date.now(), etapa: e, num: raw, k, tipo: 'transporte_desconhecido' }); }
   } else if (T[e]) {
-    flash('aviso', 'Repetido · controle ' + T.ctrl, `Já conferido na ${nome} às ${fH(T[e])}.`); logar(L, e, raw, 'aviso', 'Repetido · controle ' + T.ctrl);
+    flash('aviso', 'Repetido · ' + nomeT(L, T).toLowerCase(), `Já conferido na ${nome} às ${fH(T[e])}.`); logar(L, e, raw, 'aviso', 'Repetido · ' + nomeT(L, T).toLowerCase());
   } else {
     T[e] = Date.now(); S.undo.push({ etapa: e, tipo: 'dia', k });
-    const det = `Lacre ${T.num} · ${T.itens.length} lacre(s) dentro`;
-    if (e === 'chegada' && !T.saida) { flash('aviso', 'Controle ' + T.ctrl + ' · sem saída', 'Chegou, mas não foi registrado na saída. ' + det); logar(L, e, T.num, 'aviso', 'Sem registro de saída · controle ' + T.ctrl); }
-    else if (!T.grande && !T.itens.length) { flash('aviso', 'Controle ' + T.ctrl + ' · vazio', 'Este transporte não tem nenhum lacre registrado na pré-conferência.'); logar(L, e, T.num, 'aviso', 'Transporte vazio · controle ' + T.ctrl); }
-    else if (T.obs) { flash('aviso', 'Controle ' + T.ctrl + ' · atenção', T.obs + ' · ' + det); logar(L, e, T.num, 'aviso', 'Com observação · controle ' + T.ctrl); }
-    else { flash('ok', 'Controle ' + T.ctrl, det); logar(L, e, T.num, 'ok', 'OK · controle ' + T.ctrl); }
+    const n = nomeT(L, T), info = L.aut[k] && L.aut[k].info;
+    const det = dir ? (info || 'Na lista autorizada') : `Lacre ${T.num} · ${T.itens.length} lacre(s) dentro`;
+    if (e === 'chegada' && !T.saida) { flash('aviso', n + ' · sem saída', 'Chegou, mas não foi registrado na saída. ' + det); logar(L, e, T.num, 'aviso', 'Sem registro de saída · ' + n.toLowerCase()); }
+    else if (!T.grande && !T.itens.length) { flash('aviso', n + ' · vazio', 'Este transporte não tem nenhum lacre registrado na pré-conferência.'); logar(L, e, T.num, 'aviso', 'Transporte vazio · ' + n.toLowerCase()); }
+    else if (T.obs) { flash('aviso', n + ' · atenção', T.obs + ' · ' + det); logar(L, e, T.num, 'aviso', 'Com observação · ' + n.toLowerCase()); }
+    else { flash('ok', dir ? 'OK' : n, dir ? T.num + ' · ' + det : det); logar(L, e, T.num, 'ok', 'OK · ' + n.toLowerCase()); }
   }
   await save(L); diaInfo();
 }
@@ -641,6 +662,7 @@ async function diaLer(raw) {
 /* ----- Painel ----- */
 VIEWS.painel = () => {
   const L = lot(); if (!L) return semLote();
+  if (DIR(L)) return painelDireto(L);
   const r = resumo(L);
   const pend = Object.entries(L.aut).filter(([k]) => !L.conf[k]);
   const divs = L.div.filter(d => d.tipo !== 'repetido');
@@ -663,26 +685,48 @@ VIEWS.painel = () => {
     <div class="row" style="margin-top:16px"><button class="btn" data-act="xlsx" data-id="${L.id}">Exportar Excel</button><button class="btn ghost" data-act="pdf" data-id="${L.id}">Exportar PDF</button></div>`;
 };
 
+function painelDireto(L) {
+  const r = resumo(L), divs = L.div.filter(d => d.tipo !== 'repetido');
+  const hero = (n, t) => `<div class="card hero"><div class="p">${pct(n, r.aut)}%</div><div><b>${n} de ${r.aut} lacres</b><div class="mut">${t}</div></div><div class="bar"><i style="width:${pct(n, r.aut)}%"></i></div></div>`;
+  $('#main').innerHTML = `<h2>${esc(L.nome)}</h2><p class="mut" style="margin-top:-6px"><span class="pill warn">Somente Dia D</span> sem pré-conferência</p>${lembreteBackup(L)}
+    ${hero(r.saida, '1ª conferência · saída (caminhão)')}${hero(r.chegada, '2ª conferência · chegada (forno)')}
+    <div class="stats">
+      <div class="stat"><b>${r.aut}</b><span>lacres autorizados</span></div>
+      <div class="stat"><b>${r.aut - r.saida}</b><span>faltam na saída</span></div>
+      <div class="stat"><b>${r.aut - r.chegada}</b><span>faltam na chegada</span></div>
+      <div class="stat"><b>${r.naoRel.length}</b><span>não relacionados</span></div>
+    </div>
+    <h3>Lacres (${r.aut})</h3>
+    ${r.nt ? `<div class="card scroll"><table><thead><tr><th>Lacre</th><th>Informações</th><th>Saída</th><th>Chegada</th></tr></thead><tbody>
+      ${r.tl.map(t => `<tr class="click" data-act="verT" data-k="${esc(t.k)}"><td class="num">${esc(t.num)}${t.obs ? ' <span class="pill warn">obs.</span>' : ''}</td><td class="mut">${esc(L.aut[t.k] ? L.aut[t.k].info : '')}</td><td>${t.saida ? '<span class="pill ok">' + fH(t.saida).slice(0, 5) + '</span>' : '–'}</td><td>${t.chegada ? '<span class="pill ok">' + fH(t.chegada).slice(0, 5) + '</span>' : '–'}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="mut">Nenhum lacre na lista. Importe a lista autorizada na aba Lotes.</p>'}
+    <h3>Divergências (${divs.length})</h3>
+    ${divs.length ? `<ul class="list card">${divs.slice().reverse().map(d => `<li><span><span class="num">${esc(d.num)}</span><br><span class="mut">Não relacionado na lista autorizada · ${d.etapa === 'saida' ? 'saída' : d.etapa === 'chegada' ? 'chegada' : d.etapa}</span></span><span class="mut">${fDH(d.h)}</span></li>`).join('')}</ul>` : '<p class="mut">Nenhuma divergência.</p>'}
+    <div class="row" style="margin-top:16px"><button class="btn" data-act="xlsx" data-id="${L.id}">Exportar Excel</button><button class="btn ghost" data-act="pdf" data-id="${L.id}">Exportar PDF</button></div>`;
+}
+
 /* ----- Buscar ----- */
 VIEWS.buscar = () => {
   const L = lot(); if (!L) return semLote();
-  $('#main').innerHTML = `<h2>Buscar lacre</h2><p class="mut">Descubra em qual transporte está um lacre, corrija ou desfaça uma conferência. Também aceita o nº de controle.</p>
-    ${scanBar('Número do lacre ou de controle')}<div id="flash" hidden></div><div id="res"></div>`;
+  $('#main').innerHTML = `<h2>Buscar lacre</h2><p class="mut">${DIR(L) ? 'Veja se um lacre está na lista e se já foi conferido na saída e na chegada.' : 'Descubra em qual transporte está um lacre, corrija ou desfaça uma conferência. Também aceita o nº de controle.'}</p>
+    ${scanBar(DIR(L) ? 'Número do lacre' : 'Número do lacre ou de controle')}<div id="flash" hidden></div><div id="res"></div>`;
   bindScan(v => { S.busca = v; Cam.stop(); buscaRes(); });
   if (S.busca) buscaRes();
 };
 function buscaRes() {
   const L = lot(), raw = S.busca, el = $('#res'); if (!el || !raw) return;
   let k = keyOf(raw);
-  if (!L.trans[k] && !L.aut[k] && !L.conf[k] && /^\d{1,6}$/.test(raw.trim())) { const kc = transPorCtrl(L, Number(raw)); if (kc) k = kc; }
+  if (!DIR(L) && !L.trans[k] && !L.aut[k] && !L.conf[k] && /^\d{1,6}$/.test(raw.trim())) { const kc = transPorCtrl(L, Number(raw)); if (kc) k = kc; }
   const a = L.aut[k], c = L.conf[k], T = L.trans[k], divs = L.div.filter(d => d.k === k);
   let h = `<div class="card"><div class="mut">Lacre</div><div class="num" style="font-size:24px">${esc(a ? a.num : T ? T.num : raw)}</div>${a && a.info ? `<div class="mut">${esc(a.info)}</div>` : ''}<p>`;
   h += a ? '<span class="pill ok">Na lista autorizada</span> ' : '<span class="pill err">Fora da lista autorizada</span> ';
-  if (T) h += `<span class="pill">Transporte · controle ${T.ctrl}</span>`;
+  if (T && DIR(L)) h += `<span class="pill ${T.saida ? 'ok' : 'warn'}">Saída: ${T.saida ? fH(T.saida).slice(0, 5) : 'pendente'}</span> <span class="pill ${T.chegada ? 'ok' : 'warn'}">Chegada: ${T.chegada ? fH(T.chegada).slice(0, 5) : 'pendente'}</span>`;
+  else if (T) h += `<span class="pill">Transporte · controle ${T.ctrl}</span>`;
   else if (c) h += `<span class="pill ok">Conferido ${fDH(c.h)}</span>`;
   else if (a) h += '<span class="pill warn">Ainda não conferido</span>';
   h += '</p>';
-  if (T) h += `<button class="btn" data-act="verT" data-k="${esc(k)}">Ver transporte</button>`;
+  if (T && DIR(L)) h += `<div class="row"><button class="btn" data-act="verT" data-k="${esc(k)}">Ver detalhes</button>${!L.finalizado && !T.saida && !T.chegada ? `<button class="btn ghost sm" data-act="remAut" data-k="${esc(k)}">Remover da lista autorizada</button>` : ''}</div>`;
+  else if (T) h += `<button class="btn" data-act="verT" data-k="${esc(k)}">Ver transporte</button>`;
   else if (c) {
     const P = L.trans[c.t];
     h += `<p>Está no <b>controle ${P.ctrl}</b> (lacre transporte <span class="num">${esc(P.num)}</span>, ${P.itens.length} lacres).</p>`;
@@ -695,6 +739,11 @@ function buscaRes() {
 /* ----- detalhe do transporte ----- */
 function verT(k) {
   const L = lot(), T = L.trans[k]; if (!T) return;
+  if (DIR(L)) return sheet(`<h2>Lacre <span class="num">${esc(T.num)}</span></h2>
+    ${L.aut[k] && L.aut[k].info ? `<p class="mut">${esc(L.aut[k].info)}</p>` : ''}
+    <p>Saída: ${T.saida ? fDH(T.saida) : '–'} · Chegada: ${T.chegada ? fDH(T.chegada) : '–'}</p>
+    <label class="f"><span>Observação (aparece com alerta no Dia D)</span><input type="text" id="tObs" value="${esc(T.obs || '')}" ${L.finalizado ? 'disabled' : ''}></label>
+    <div class="acts"><button class="btn" data-act="salvarT" data-k="${esc(k)}">${L.finalizado ? 'Fechar' : 'Salvar'}</button></div>`);
   sheet(`<h2>Controle ${T.ctrl}</h2>
     <p>Lacre transporte <span class="num">${esc(T.num)}</span> ${T.grande ? '<span class="pill">lacre grande</span>' : ''}<br>
     <span class="mut">Aberto em ${fDH(T.h)} · Saída: ${T.saida ? fDH(T.saida) : '–'} · Chegada: ${T.chegada ? fDH(T.chegada) : '–'}</span></p>
@@ -717,17 +766,25 @@ function linhas(L) {
   const div = L.div.map(d => [fDH(d.h), d.etapa === 'pre' ? 'Pré-conferência' : d.etapa === 'saida' ? 'Saída' : 'Chegada', d.num, nomes[d.tipo] || d.tipo]);
   const pend = Object.entries(L.aut).filter(([k]) => !L.conf[k]).map(([k, a]) => [a.num, a.info]);
   const res = [['Lote', L.nome], ['Gerado em', fDH(Date.now())], ['Lacres autorizados', r.aut], ['Conferidos', r.conf], ['Percentual conferido', pct(r.conf, r.aut) + '%'], ['Autorizados não encontrados', r.pend], ['Não relacionados (fora da lista)', r.naoRel.length], ['Transportes', r.nt], ['Dia D · saída', r.saida + '/' + r.nt], ['Dia D · chegada', r.chegada + '/' + r.nt]];
+  if (DIR(L)) {
+    const lac = r.tl.map(t => [t.num, L.aut[t.k] ? L.aut[t.k].info : '', t.saida ? fDH(t.saida) : '', t.chegada ? fDH(t.chegada) : '', t.obs || '']);
+    const resD = [['Lote', L.nome], ['Tipo', 'Somente Dia D (sem pré-conferência)'], ['Gerado em', fDH(Date.now())], ['Lacres autorizados', r.aut], ['1ª conferência · saída', r.saida + '/' + r.aut + ' (' + pct(r.saida, r.aut) + '%)'], ['2ª conferência · chegada', r.chegada + '/' + r.aut + ' (' + pct(r.chegada, r.aut) + '%)'], ['Não relacionados (fora da lista)', r.naoRel.length]];
+    return { r, div, res: resD, lac, direto: true };
+  }
   return { r, aut, tr, cont, div, pend, res };
 }
 async function exportarXlsx(L) {
   await lib('xlsx'); const d = linhas(L), wb = XLSX.utils.book_new();
   const add = (nome, cab, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cab ? [cab, ...rows] : rows), nome);
   add('Resumo', null, d.res);
+  if (d.direto) { add('Lacres', ['Lacre', 'Informações', 'Saída', 'Chegada', 'Observação'], d.lac); add('Divergências', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div); }
+  else {
   add('Autorizados', ['Lacre', 'Informações', 'Situação', 'Controle', 'Lacre transporte', 'Conferido em'], d.aut);
   add('Transportes', ['Controle', 'Lacre transporte', 'Tipo', 'Qtd lacres', 'Saída', 'Chegada', 'Observação'], d.tr);
   add('Conteúdo dos transportes', ['Controle', 'Lacre transporte', 'Lacre'], d.cont);
   add('Pendentes', ['Lacre', 'Informações'], d.pend);
   add('Divergências', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div);
+  }
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   await salvarArquivo(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomeArq(L, 'xlsx'));
 }
@@ -746,10 +803,16 @@ async function exportarPdf(L) {
     doc.autoTable({ startY: y + 6, head: head ? [head] : undefined, body: body.length ? body : [['Nenhum']], styles: { fontSize: 9 }, headStyles: { fillColor: verde }, margin: { left: 40, right: 40 } });
   };
   tab('Resumo', null, d.res);
+  if (d.direto) {
+    tab('Lacres', ['Lacre', 'Informações', 'Saída', 'Chegada', 'Obs.'], d.lac);
+    tab('Divergências (fora da lista)', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div.filter(x => x[3] !== 'Leitura repetida'));
+    tab('Lacres sem saída ou sem chegada', ['Lacre', 'Saída', 'Chegada'], d.lac.filter(t => !t[2] || !t[3]).map(t => [t[0], t[2] || '–', t[3] || '–']));
+  } else {
   tab('Transportes', ['Controle', 'Lacre transporte', 'Tipo', 'Qtd', 'Saída', 'Chegada', 'Obs.'], d.tr);
   tab('Divergências (fora da lista / desconhecidos)', ['Data/hora', 'Etapa', 'Lacre', 'Tipo'], d.div.filter(x => x[3] !== 'Leitura repetida'));
   tab('Autorizados não encontrados', ['Lacre', 'Informações'], d.pend);
   tab('Dia D · transportes sem saída ou sem chegada', ['Controle', 'Lacre transporte', 'Saída', 'Chegada'], d.tr.filter(t => !t[4] || !t[5]).map(t => [t[0], t[1], t[4] || '–', t[5] || '–']));
+  }
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.text('Página ' + i + ' de ' + n, 515, 820); }
   await salvarArquivo(doc.output('blob'), nomeArq(L, 'pdf'));
@@ -761,11 +824,14 @@ const A = {
   irLotes() { S.view = 'lotes'; render(); },
   async novoLote() {
     const ult = [...S.lots].sort((a, b) => b.criado - a.criado)[0];
+    const ultN = [...S.lots].filter(l => !DIR(l)).sort((a, b) => b.criado - a.criado)[0];
     const v = await ask({ title: 'Novo lote de incineração', fields: [
       { id: 'nome', label: 'Nome do lote', value: 'Incineração ' + fD(Date.now()) },
-      { id: 'ctrl', label: 'Primeiro número de controle', type: 'number', value: ult ? ult.prox : 1 }], ok: 'Criar' });
+      { id: 'tipo', label: 'Tipo de conferência', type: 'select', value: 'normal', options: [['normal', 'Com pré-conferência (lacres em transportes)'], ['direto', 'Somente Dia D (poucos lacres, sem pré-conferência)']] },
+      { id: 'ctrl', label: 'Primeiro número de controle (só com pré-conferência)', type: 'number', value: ultN ? ultN.prox : 1 }], ok: 'Criar' });
     if (!v || !v.nome.trim()) return;
-    const L = { id: uid(), nome: v.nome.trim(), criado: Date.now(), finalizado: null, prox: Math.max(1, parseInt(v.ctrl) || 1), aut: {}, conf: {}, trans: {}, div: [], log: [], mudancas: 0, exportadoEm: null };
+    const direto = v.tipo === 'direto';
+    const L = { id: uid(), nome: v.nome.trim(), modo: direto ? 'direto' : 'normal', criado: Date.now(), finalizado: null, prox: direto ? 1 : Math.max(1, parseInt(v.ctrl) || 1), aut: {}, conf: {}, trans: {}, div: [], log: [], mudancas: 0, exportadoEm: null };
     S.lots.push(L); S.lotId = L.id; ls.set('lotId', L.id); S.preAlvo = null; S.undo = [];
     await save(L, false); render(); toast('Lote criado. Agora importe a lista de lacres autorizados.');
   },
@@ -840,7 +906,7 @@ const A = {
   async remAut({ k }) {
     const L = lot();
     if (!await ask({ title: 'Remover da lista autorizada?', msg: `O lacre ${L.aut[k].num} deixa de constar como autorizado neste lote.`, ok: 'Remover', danger: true })) return;
-    delete L.aut[k]; await save(L); render();
+    delete L.aut[k]; if (DIR(L) && L.trans[k] && !L.trans[k].saida && !L.trans[k].chegada) delete L.trans[k]; await save(L); render();
   },
   async xlsx({ id }) { try { toast('Gerando Excel…'); await exportarXlsx(getL(id)); } catch (e) { toast(e.message); } },
   async pdf({ id }) { try { toast('Gerando PDF…'); await exportarPdf(getL(id)); } catch (e) { toast(e.message); } },
@@ -911,7 +977,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Cam.s
     return;
   }
   if (!lot()) S.lotId = null;
-  S.view = lot() ? 'pre' : 'lotes';
+  S.view = lot() ? (DIR(lot()) ? 'dia' : 'pre') : 'lotes';
   render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
