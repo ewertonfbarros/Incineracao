@@ -112,7 +112,7 @@ tr.click{cursor:pointer}
 </style>
 <div id="modal" hidden><div class="box" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
-<input type="file" id="fileLista" accept=".xlsx,.xls,.xlsm,.csv,.txt" hidden>
+<input type="file" id="fileLista" accept=".xlsx,.xls,.xlsm,.csv,.txt,.docx,.doc,.pdf" hidden>
 <input type="file" id="fileTransf" accept=".lacres,.json,application/json" hidden>
 
 <nav id="nav">
@@ -223,7 +223,9 @@ const LIB = {
   zxing: 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
   xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   jspdf: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
-  autotable: 'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'
+  autotable: 'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js',
+  pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  pdfworker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'
 };
 const loaded = {};
 function lib(name) {
@@ -296,7 +298,8 @@ function bindScan(handler) {
 function parseLista(text) {
   const out = [], vistos = new Set(); let dup = 0;
   for (const linha of String(text).split(/\r?\n/)) {
-    const toks = linha.split(/[\s;,|\t]+/).filter(Boolean);
+    // tira pontuação nas pontas ("7010651." ou "(7010651)"), mantém a de dentro (processos, IP)
+    const toks = linha.split(/[\s;,|\t ]+/).map(t => t.replace(/^[^\w]+|[^\w]+$/g, '')).filter(Boolean);
     const lac = toks.filter(t => /^[A-Za-z]{0,3}\d{6,9}[A-Za-z]?$/.test(t));
     if (!lac.length) continue;
     const info = toks.filter(t => !lac.includes(t)).join(' ').trim().slice(0, 200);
@@ -304,8 +307,77 @@ function parseLista(text) {
   }
   return { itens: out, dup };
 }
+// Lê um arquivo de um .zip (o .docx é um zip) usando a descompactação nativa do navegador.
+async function lerDoZip(buf, nome) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('arquivo .docx inválido ou corrompido.');
+  let p = dv.getUint32(eocd + 16, true); const n = dv.getUint16(eocd + 10, true);
+  for (let e = 0; e < n; e++) {
+    const met = dv.getUint16(p + 10, true), tam = dv.getUint32(p + 20, true), ln = dv.getUint16(p + 28, true), lx = dv.getUint16(p + 30, true), lc = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const fn = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + ln));
+    if (fn === nome) {
+      const ini = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), dados = u8.subarray(ini, ini + tam);
+      if (met === 0) return new TextDecoder().decode(dados);
+      if (typeof DecompressionStream === 'undefined') throw new Error('navegador sem suporte. Atualize o navegador ou use "Colar texto".');
+      const ds = new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(ds).text();
+    }
+    p += 46 + ln + lx + lc;
+  }
+  throw new Error('não encontrei o texto dentro do .docx.');
+}
+// .docx: cada linha de tabela vira uma linha de texto com as células separadas por tabulação
+async function docxParaTexto(file) {
+  const xml = await lerDoZip(await file.arrayBuffer(), 'word/document.xml');
+  const d = new DOMParser().parseFromString(xml, 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const kids = (el, nm) => [...el.children].filter(c => c.localName === nm);
+  const txtP = p => [...p.getElementsByTagNameNS(W, '*')].map(x => x.localName === 't' ? x.textContent : (x.localName === 'tab' || x.localName === 'br') ? ' ' : '').join('');
+  const linhas = [];
+  const bloco = el => {
+    for (const c of el.children) {
+      if (c.localName === 'p') linhas.push(txtP(c));
+      else if (c.localName === 'tbl') for (const tr of kids(c, 'tr')) linhas.push(kids(tr, 'tc').map(tc => kids(tc, 'p').map(txtP).join(' ')).join('\t'));
+      else if (c.localName === 'sdt') { const sc = kids(c, 'sdtContent')[0]; if (sc) bloco(sc); }
+    }
+  };
+  const body = d.getElementsByTagNameNS(W, 'body')[0];
+  if (body) bloco(body);
+  return linhas.join('\n');
+}
+// .pdf: junta os pedaços de texto que estão na mesma altura da página numa linha
+async function pdfParaTexto(file) {
+  await lib('pdfjs');
+  const pj = window.pdfjsLib;
+  if (!pj.GlobalWorkerOptions.workerSrc) {
+    const src = await (await fetch(LIB.pdfworker)).text();
+    pj.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  }
+  const pdf = await pj.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const linhas = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const pg = await pdf.getPage(n), tc = await pg.getTextContent();
+    const rows = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const y = it.transform[5], x = it.transform[4];
+      let r = rows.find(r => Math.abs(r.y - y) < 3);
+      if (!r) { r = { y, its: [] }; rows.push(r); }
+      r.its.push({ x, s: it.str });
+    }
+    rows.sort((a, b) => b.y - a.y).forEach(r => linhas.push(r.its.sort((a, b) => a.x - b.x).map(i => i.s).join('\t')));
+  }
+  const txt = linhas.join('\n');
+  if (!txt.replace(/\s/g, '')) throw new Error('o PDF não tem texto (parece ser uma imagem digitalizada). Peça à delegacia o arquivo original em Word ou PDF gerado pelo computador.');
+  return txt;
+}
 async function arquivoParaTexto(file) {
   if (/\.txt$/i.test(file.name)) return await file.text();
+  if (/\.docx$/i.test(file.name)) return await docxParaTexto(file);
+  if (/\.pdf$/i.test(file.name)) return await pdfParaTexto(file);
+  if (/\.doc$/i.test(file.name)) throw new Error('o formato .doc antigo não é suportado. Abra no Word e salve como .docx, ou use "Colar texto".');
   await lib('xlsx');
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
   return wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).map(r => r.join('\t')).join('\n')).join('\n');
@@ -396,7 +468,7 @@ VIEWS.lotes = () => {
         <p class="mut" style="margin:8px 0">Dia D: saída ${r.saida}/${r.nt} · chegada ${r.chegada}/${r.nt}<br>Última cópia de segurança: ${L.exportadoEm ? fDH(L.exportadoEm) : 'nenhuma'}</p>
         <div class="row">
           ${atual ? '' : `<button class="btn sm" data-act="selLote" data-id="${L.id}">Abrir</button>`}
-          ${L.finalizado ? '' : `<button class="btn sm ghost" data-act="impArq" data-id="${L.id}">Importar lista (Excel/CSV)</button><button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar lista (Word/PDF)</button><button class="btn sm ghost" data-act="addMan" data-id="${L.id}">Adicionar lacre</button>`}
+          ${L.finalizado ? '' : `<button class="btn sm ghost" data-act="impArq" data-id="${L.id}">Importar lista (Word, PDF ou Excel)</button><button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar texto</button><button class="btn sm ghost" data-act="addMan" data-id="${L.id}">Adicionar lacre</button>`}
         </div>
         <div class="row" style="margin-top:8px">
           <button class="btn sm ghost" data-act="xlsx" data-id="${L.id}">Exportar Excel</button>
@@ -418,7 +490,7 @@ VIEWS.pre = () => {
   const nAut = Object.keys(L.aut).length, T = S.preAlvo && L.trans[S.preAlvo];
   $('#main').innerHTML = `${lembreteBackup(L)}
     ${L.finalizado ? '<div class="banner">Lote finalizado: somente consulta. Reabra na aba Lotes para alterar.</div>' : ''}
-    ${!nAut ? `<div class="banner">A lista de lacres autorizados está vazia. <button class="btn sm" data-act="impArq" data-id="${L.id}">Importar lista</button> <button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar lista</button></div>` : ''}
+    ${!nAut ? `<div class="banner">A lista de lacres autorizados está vazia. <button class="btn sm" data-act="impArq" data-id="${L.id}">Importar lista</button> <button class="btn sm ghost" data-act="impTxt" data-id="${L.id}">Colar texto</button></div>` : ''}
     <div class="seg" role="group" aria-label="Modo">
       <button data-act="modo" data-m="pequenos" aria-pressed="${S.preModo === 'pequenos'}">Pequenos no transporte</button>
       <button data-act="modo" data-m="grandes" aria-pressed="${S.preModo === 'grandes'}">Lacres grandes</button>
@@ -678,7 +750,7 @@ const A = {
   selLote({ id }) { S.lotId = id; ls.set('lotId', id); S.preAlvo = null; S.undo = []; S.busca = null; render(); toast('Lote aberto'); },
   impArq({ id }) { S.impId = id; $('#fileLista').value = ''; $('#fileLista').click(); },
   async impTxt({ id }) {
-    const v = await ask({ title: 'Colar lista autorizada', msg: 'Abra o Word ou PDF da delegacia, selecione a tabela, copie e cole aqui.', fields: [{ id: 't', label: 'Conteúdo', type: 'textarea', ph: 'Cole aqui…' }], ok: 'Ler lista' });
+    const v = await ask({ title: 'Colar lista autorizada', msg: 'Alternativa para quando o arquivo não puder ser lido: copie a tabela do documento e cole aqui.', fields: [{ id: 't', label: 'Conteúdo', type: 'textarea', ph: 'Cole aqui…' }], ok: 'Ler lista' });
     if (v && v.t.trim()) await importarTexto(getL(id), v.t, 'texto colado');
   },
   async addMan({ id }) {
