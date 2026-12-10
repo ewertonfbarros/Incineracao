@@ -1,6 +1,6 @@
 // Guarda o app e as bibliotecas no aparelho para funcionar sem internet.
 // Nenhum dado de lacre passa por aqui: os dados ficam no IndexedDB do aparelho.
-const VERSAO = 'lacres-v11';
+const VERSAO = 'lacres-v12';
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',

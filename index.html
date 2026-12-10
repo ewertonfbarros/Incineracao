@@ -96,10 +96,12 @@ tr.click{cursor:pointer}
 @keyframes pop{from{transform:scale(.97);opacity:.6}to{transform:none;opacity:1}}
 .alvo{display:flex;align-items:center;gap:12px;border-left:6px solid var(--amb)}
 .alvo .big{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-#camBox{position:relative;border-radius:14px;overflow:hidden;background:#000;margin-bottom:10px}
-#camBox video{width:100%;max-height:44vh;object-fit:cover;display:block}
-#camBox .mira{position:absolute;left:10%;right:10%;top:42%;height:16%;border:3px solid var(--amb);border-radius:8px;pointer-events:none}
-#camBox .btn{position:absolute;right:10px;bottom:10px}
+#camBox,.camBox{position:relative;border-radius:14px;overflow:hidden;background:#000;margin-bottom:10px}
+#camBox video,.camBox video{width:100%;max-height:44vh;object-fit:cover;display:block}
+#camBox .mira,.camBox .mira{position:absolute;left:10%;right:10%;top:42%;height:16%;border:3px solid var(--amb);border-radius:8px;pointer-events:none}
+#camBox .btn,.camBox .btn{position:absolute;right:10px;bottom:10px}
+.camBox[hidden]{display:none}
+.f .scanRow{display:flex;gap:8px;align-items:stretch}.f .scanRow input{flex:1;min-width:0}.f .scanRow .btn{flex:none}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .stat b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -227,11 +229,21 @@ function ask({ title, msg = '', html = '', fields = [], ok = 'OK', cancel = 'Can
         ? `<label class="f"><span>${esc(f.label)}</span><select id="ask_${f.id}" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;background:var(--card)">${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === f.value ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
         : f.type === 'textarea'
         ? `<label class="f"><span>${esc(f.label)}</span><textarea id="ask_${f.id}" rows="8" placeholder="${esc(f.ph || '')}">${esc(f.value || '')}</textarea></label>`
+        : f.scan
+        ? `<label class="f"><span>${esc(f.label)}</span><span class="scanRow"><input id="ask_${f.id}" type="text" inputmode="numeric" value="${esc(f.value ?? '')}" placeholder="${esc(f.ph || '')}" autocomplete="off"><button type="button" class="btn ghost" data-cam="${f.id}" aria-label="Ler com a câmera">${ICAM}</button></span></label>
+           <div class="camBox" id="askCam_${f.id}" hidden><video playsinline muted></video><div class="mira"></div><button class="btn sm" type="button" data-camoff>Fechar câmera</button></div>`
         : `<label class="f"><span>${esc(f.label)}</span><input id="ask_${f.id}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" placeholder="${esc(f.ph || '')}" autocomplete="off"${f.list ? ` list="${f.list}"` : ''}></label>`).join('')}
       <datalist id="dlDeleg">${delegaciasUsadas().map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <div class="acts">${cancel ? `<button type="button" class="btn ghost" id="askC">${esc(cancel)}</button>` : ''}<button class="btn ${danger ? 'danger' : ''}" id="askO">${esc(ok)}</button></div></form>`;
     m.hidden = false;
-    const close = v => { m.hidden = true; box.innerHTML = ''; resolve(v); };
+    const close = v => { if (Cam.box && box.contains(Cam.box)) Cam.stop(); m.hidden = true; box.innerHTML = ''; resolve(v); };
+    // campo com leitura pela câmera: o código lido preenche o campo e a câmera fecha
+    box.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => {
+      const id = b.dataset.cam, inp = box.querySelector('#ask_' + id), cb = box.querySelector('#askCam_' + id);
+      tone([[1, .01]]); if (Cam.on) { Cam.stop(); return; }
+      Cam.start(code => { inp.value = code; Cam.stop(); tone([[1046, .08]]); toast('Lacre ' + code + ' lido'); inp.focus(); }, cb);
+    });
+    box.querySelectorAll('[data-camoff]').forEach(b => b.onclick = () => Cam.stop());
     box.querySelector('#askF').onsubmit = e => { e.preventDefault(); const o = {}; fields.forEach(f => o[f.id] = box.querySelector('#ask_' + f.id).value); close(fields.length ? o : true); };
     const c = box.querySelector('#askC'); if (c) c.onclick = () => close(null);
     m.onclick = e => { if (e.target === m) close(null); };
@@ -268,9 +280,9 @@ function lib(name) {
 
 /* ---------- câmera (leitor de código de barras) ---------- */
 const Cam = {
-  on: false, stream: null, timer: 0, reader: null, last: '', lastT: 0, cb: null,
-  async start(cb) {
-    this.cb = cb; const box = $('#camBox'); if (!box) return;
+  on: false, stream: null, timer: 0, reader: null, last: '', lastT: 0, cb: null, box: null,
+  async start(cb, boxEl) { // boxEl: caixa da câmera (padrão: a da tela de conferência; na janela "Adicionar lacre", a da própria janela)
+    this.cb = cb; const box = boxEl || $('#camBox'); if (!box) return; this.box = box;
     box.hidden = false; const video = box.querySelector('video'); this.on = true;
     try {
       let fmts = [];
@@ -293,7 +305,8 @@ const Cam = {
       }
     } catch (e) {
       this.stop();
-      flash('erro', 'Câmera indisponível', e && e.name === 'NotAllowedError' ? 'Permita o uso da câmera nas configurações do navegador.' : (e.message || 'Use o leitor ou digite o número.'));
+      const det = e && e.name === 'NotAllowedError' ? 'Permita o uso da câmera nas configurações do navegador.' : (e.message || 'Use o leitor ou digite o número.');
+      if (boxEl) toast('Câmera indisponível. ' + det); else flash('erro', 'Câmera indisponível', det);
     }
   },
   hit(code) {
@@ -305,7 +318,7 @@ const Cam = {
     this.on = false; clearTimeout(this.timer);
     try { this.reader && this.reader.reset(); } catch (e) {} this.reader = null;
     if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
-    const box = $('#camBox'); if (box) { box.hidden = true; const v = box.querySelector('video'); if (v) v.srcObject = null; }
+    const box = this.box || $('#camBox'); this.box = null; if (box) { box.hidden = true; const v = box.querySelector('video'); if (v) v.srcObject = null; }
   }
 };
 
@@ -888,7 +901,7 @@ const A = {
   },
   async addMan({ id }) {
     const L = getL(id);
-    const v = await ask({ title: 'Adicionar lacre autorizado', fields: [{ id: 'n', label: 'Número do lacre' }, { id: 'i', label: 'Informações (IP, processo) — opcional' }], ok: 'Adicionar' });
+    const v = await ask({ title: 'Adicionar lacre autorizado', fields: [{ id: 'n', label: 'Número do lacre (digite ou leia com a câmera)', scan: true }, { id: 'i', label: 'Informações (IP, processo) — opcional' }], ok: 'Adicionar' });
     if (!v || !keyOf(v.n)) return; const k = keyOf(v.n), num = fmtLacre(v.n.trim());
     if (L.aut[k]) return toast('Esse lacre já está na lista.');
     if (!eh8(num) && !await ask({ title: 'Conferir número', msg: `O número ${num} não tem 8 dígitos, o padrão dos lacres atuais. Adicionar mesmo assim?`, ok: 'Adicionar' })) return;
